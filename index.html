@@ -227,7 +227,13 @@
                         <button id="btn-copy-link" class="px-3 py-1.5 rounded-lg bg-brand-surface hover:bg-white/10 border border-white/15 text-xs font-semibold text-gray-200 cursor-pointer">
                             📋 Copiar enlace de invitación
                         </button>
+                        <button id="btn-host-reconnect" type="button" class="px-3 py-1.5 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-xs font-semibold text-purple-200 cursor-pointer">
+                            🔄 Refrescar señal sala
+                        </button>
                     </div>
+                    <p id="host-network-status" class="text-[11px] font-semibold text-amber-300">
+                        🔄 Registrando sala en red P2P...
+                    </p>
                 </div>
                 <div class="bg-white p-2.5 rounded-xl shadow-lg shrink-0">
                     <div id="qrcode-container"></div>
@@ -595,6 +601,7 @@
         joinRetryTimer: null,
         hostHeartbeatTimer: null,
         confirmedByHost: false,
+        pendingJoinPlayer: null,
 
         // Estado de la Sala (Sincronizado desde Host)
         phase: 'HOME', // 'HOME' | 'LOBBY' | 'PLAYING' | 'ENDED'
@@ -734,23 +741,44 @@
 
     function initHostNetwork(roomCode) {
         setupLocalBus(roomCode);
-        if (!canUseExternalWebSockets()) return;
+        const hostStatusEl = $('host-network-status');
+        if (!canUseExternalWebSockets()) {
+            if (hostStatusEl) hostStatusEl.textContent = '⚠️ Modo local sin conexión externa';
+            return;
+        }
 
         try {
             if (state.peer && !state.peer.destroyed) {
                 try { state.peer.destroy(); } catch (e) {}
             }
             const peerId = 'qdq-host-' + roomCode;
+            if (hostStatusEl) {
+                hostStatusEl.textContent = '🔄 Registrando sala en red P2P...';
+                hostStatusEl.className = 'text-[11px] font-semibold text-amber-300';
+            }
             state.peer = new Peer(peerId, PEER_CONFIG);
             state.peer.on('open', () => {
                 state.p2pAvailable = true;
-                showToast('Sala visible en Internet para móviles', 'success');
+                if (hostStatusEl) {
+                    hostStatusEl.textContent = '🟢 Sala activa y lista para recibir móviles';
+                    hostStatusEl.className = 'text-[11px] font-semibold text-emerald-400';
+                }
+                showToast('Sala visible para Android e iPhone', 'success');
             });
             state.peer.on('connection', (conn) => {
                 state.connections[conn.peer] = conn;
-                conn.on('open', () => {
+                const onChannelReady = () => {
+                    state.connections[conn.peer] = conn;
+                    try {
+                        conn.send({ type: 'REQUEST_PLAYER_INFO' });
+                    } catch (e) {}
                     syncRoomStateToPlayers();
-                });
+                };
+                if (conn.open) {
+                    onChannelReady();
+                } else {
+                    conn.on('open', onChannelReady);
+                }
                 conn.on('data', (data) => handleIncomingMessage(data, conn));
                 conn.on('close', () => {
                     delete state.connections[conn.peer];
@@ -760,13 +788,21 @@
                 });
             });
             state.peer.on('disconnected', () => {
+                if (hostStatusEl) {
+                    hostStatusEl.textContent = '⚠️ Señal pausada, reconectando...';
+                    hostStatusEl.className = 'text-[11px] font-semibold text-amber-300';
+                }
                 if (state.peer && !state.peer.destroyed) {
                     try { state.peer.reconnect(); } catch (e) {}
                 }
             });
             state.peer.on('error', (err) => {
                 if (err && err.type === 'unavailable-id') {
-                    showToast('Ese código de sala estaba ocupado, recarga para crear otro', 'error');
+                    if (hostStatusEl) {
+                        hostStatusEl.textContent = '⚠️ Código ocupado o reconectando sesión anterior...';
+                        hostStatusEl.className = 'text-[11px] font-semibold text-rose-400';
+                    }
+                    showToast('Código en uso, pulsa Refrescar señal sala o crea otra', 'error');
                 }
             });
 
@@ -796,6 +832,7 @@
 
     function connectPlayerToHost(roomCode, playerObj) {
         if (!canUseExternalWebSockets() || !state.peer || state.peer.destroyed) return;
+        state.pendingJoinPlayer = playerObj;
         const joinPayload = { type: 'JOIN_REQUEST', player: playerObj };
 
         try {
@@ -804,15 +841,22 @@
             }
             updatePlayerStatusUI('📡 Estableciendo túnel P2P con el anfitrión...', 'text-amber-300', false);
             const conn = state.peer.connect('qdq-host-' + roomCode, {
-                reliable: true
+                reliable: true,
+                serialization: 'json'
             });
             state.hostConn = conn;
 
-            conn.on('open', () => {
+            const sendJoinNow = () => {
                 state.p2pAvailable = true;
                 updatePlayerStatusUI('📨 Enviando tus datos al anfitrión...', 'text-amber-300', false);
                 try { conn.send(joinPayload); } catch (e) {}
-            });
+            };
+
+            if (conn.open) {
+                sendJoinNow();
+            } else {
+                conn.on('open', sendJoinNow);
+            }
             conn.on('data', (data) => handleIncomingMessage(data, conn));
             conn.on('close', () => {
                 state.p2pAvailable = false;
@@ -967,6 +1011,19 @@
                 recordVote(msg.round, msg.voterId, msg.targets);
             }
         } else if (state.role === 'PLAYER') {
+            if (msg.type === 'REQUEST_PLAYER_INFO') {
+                sendToHost({
+                    type: 'JOIN_REQUEST',
+                    player: {
+                        id: state.myId,
+                        name: state.myName,
+                        studio: state.myStudio,
+                        avatar: state.myAvatar,
+                        isHost: false
+                    }
+                });
+                return;
+            }
             if (msg.type === 'SYNC_STATE') {
                 state.players = msg.players || [];
                 state.phrases = msg.phrases || [];
@@ -1524,6 +1581,14 @@
                     isHost: false
                 };
                 initPlayerNetwork(state.roomCode, playerObj);
+            }
+        });
+
+        // Botón del anfitrión móvil para refrescar la señal si volvió de WhatsApp
+        $('btn-host-reconnect').addEventListener('click', () => {
+            if (state.role === 'HOST' && state.roomCode) {
+                initHostNetwork(state.roomCode);
+                syncRoomStateToPlayers();
             }
         });
 
