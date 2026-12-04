@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<!-- ===========================================================================
+     ¿QUIÉN DIJO QUÉ? — EDICIÓN NAVIDAD ESTUDIOS DE ARQUITECTURA
+     VERSIÓN: 1.0 (Estable · Sincronización WSS MQTT + 66 Frases en 4 Bloques)
+============================================================================ -->
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>¿Quién Dijo Qué? — Cena de Navidad Estudios de Arquitectura</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Inter y Space Grotesk -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@700;800&display=swap" rel="stylesheet">
+    
+    <!-- MQTT.js sobre WebSocket Seguro (WSS) para sincronización instantánea entre móviles sin servidor propio -->
+    <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+    
+    <!-- QRCodeJS para generar código QR instantáneo de la sala -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at top left, #1e1b4b, #0f172a 55%, #020617 100%);
+            color: #f8fafc;
+            min-height: 100vh;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+        h1, h2, .font-display {
+            font-family: 'Space Grotesk', sans-serif;
+        }
+        .glass-card {
+            background: rgba(30, 41, 59, 0.72);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.5);
+        }
+        .player-chip {
+            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .player-chip:active {
+            transform: scale(0.95);
+        }
+        .player-chip.selected {
+            background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+            border-color: #e9d5ff;
+            box-shadow: 0 0 20px rgba(168, 85, 247, 0.45);
+            transform: translateY(-2px);
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.9); opacity: 0.7; }
+            70% { transform: scale(1.25); opacity: 0; }
+            100% { transform: scale(1.25); opacity: 0; }
+        }
+        .animate-pulse-ring::before {
+            content: '';
+            position: absolute;
+            inset: -6px;
+            border-radius: 9999px;
+            border: 2px solid #818cf8;
+            animation: pulse-ring 2s infinite;
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.4);
+            border-radius: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(99, 102, 241, 0.5);
+            border-radius: 8px;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-indigo-500 selection:text-white flex flex-col justify-between">
+
+    <!-- Notificación Toast Flotante -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-11/12 max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+    <!-- Barra Superior -->
+    <header class="w-full max-w-4xl mx-auto px-4 pt-5 pb-2 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500 via-purple-500 to-amber-500 flex items-center justify-center shadow-lg shadow-indigo-500/30 text-xl">
+                🏛️
+            </div>
+            <div>
+                <span class="font-display font-extrabold text-lg tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white to-indigo-200 block leading-none">
+                    ¿Quién Dijo Qué?
+                </span>
+                <span class="text-[11px] font-medium text-amber-300/90 tracking-wide">Edición Navidad · Estudios de Arquitectura</span>
+            </div>
+        </div>
+        <div id="header-room-badge" class="hidden items-center gap-2 bg-slate-800/90 border border-slate-700 px-3 py-1.5 rounded-full text-xs font-semibold text-indigo-300">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            Sala: <span id="header-room-code" class="text-white font-mono tracking-wider">----</span>
+        </div>
+    </header>
+
+    <!-- Contenedor Principal -->
+    <main class="w-full max-w-4xl mx-auto px-4 py-4 flex-1 flex flex-col justify-center">
+
+        <!-- ===================================================================
+             VISTA 1: INICIO (UNIRSE COMO JUGADOR O CREAR SALA COMO ANFITRIÓN)
+        ==================================================================== -->
+        <section id="view-home" class="space-y-6">
+            <div class="text-center space-y-2 max-w-lg mx-auto">
+                <span class="inline-block px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-semibold">
+                    🎄 Cena de Navidad · Estudios de Arquitectura
+                </span>
+                <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
+                    ¿De qué estudio o jefe salió esta frase?
+                </h1>
+                <p class="text-slate-300 text-sm sm:text-base">
+                    66 frases míticas de estudio y obra clasificadas en 4 bloques temáticos. 20 segundos sincronizados en todos los móviles.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-3xl mx-auto">
+                <!-- Tarjeta Unirse como Jugador -->
+                <div class="glass-card rounded-3xl p-6 space-y-4 border-t-2 border-indigo-500/40">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-2xl bg-indigo-500/20 text-indigo-300 flex items-center justify-center text-xl">📱</div>
+                        <div>
+                            <h2 class="text-xl font-bold text-white">Unirse a una Sala</h2>
+                            <p class="text-xs text-slate-400">Para arquitectos, jefes y equipo desde su móvil</p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Código de Sala</label>
+                            <input id="input-room-code" type="text" maxlength="6" placeholder="Ej: ARQ24"
+                                class="w-full bg-slate-900/90 border border-slate-700 focus:border-indigo-500 rounded-xl px-4 py-3 text-center font-mono text-xl font-bold tracking-widest uppercase text-white placeholder-slate-600 focus:outline-none">
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Tu Nombre</label>
+                                <input id="input-player-name" type="text" maxlength="20" placeholder="Ej: Carlos"
+                                    class="w-full bg-slate-900/90 border border-slate-700 focus:border-indigo-500 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 focus:outline-none text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-amber-300/90 mb-1">Estudio de Arquitectura</label>
+                                <input id="input-player-studio" type="text" maxlength="26" placeholder="Ej: Estudio Norte"
+                                    class="w-full bg-slate-900/90 border border-slate-700 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 focus:outline-none text-sm">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Elige tu Avatar</label>
+                            <div id="avatar-selector" class="grid grid-cols-8 gap-1.5 bg-slate-900/60 p-2 rounded-2xl border border-slate-800"></div>
+                        </div>
+
+                        <button id="btn-join-room" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 active:scale-[0.98] font-bold text-white shadow-lg shadow-indigo-600/30 transition-all cursor-pointer">
+                            Entrar al Juego
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tarjeta Crear Sala (Anfitrión) -->
+                <div class="glass-card rounded-3xl p-6 flex flex-col justify-between space-y-4 border-t-2 border-amber-500/40">
+                    <div class="space-y-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-2xl bg-amber-500/20 text-amber-300 flex items-center justify-center text-xl">👑</div>
+                            <div>
+                                <h2 class="text-xl font-bold text-white">Crear Sala (Anfitrión)</h2>
+                                <p class="text-xs text-slate-400">Organiza la partida y proyecta los resultados finales</p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Nombre del Anfitrión</label>
+                                <input id="input-host-name" type="text" maxlength="20" placeholder="Ej: Marta"
+                                    class="w-full bg-slate-900/90 border border-slate-700 focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 focus:outline-none text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-amber-300/90 mb-1">Estudio del Anfitrión</label>
+                                <input id="input-host-studio" type="text" maxlength="26" placeholder="Ej: Atelier Sur"
+                                    class="w-full bg-slate-900/90 border border-slate-700 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 focus:outline-none text-sm">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Avatar del Anfitrión</label>
+                            <div id="host-avatar-selector" class="grid grid-cols-8 gap-1.5 bg-slate-900/60 p-2 rounded-2xl border border-slate-800"></div>
+                        </div>
+
+                        <div class="bg-slate-900/70 rounded-2xl p-3 border border-slate-800 text-xs text-slate-300 space-y-1">
+                            <p class="font-semibold text-indigo-300">📋 4 Bloques temáticos precargados (66 frases):</p>
+                            <p>• Bloque 1: Frases míticas de los jefes a los empleados</p>
+                            <p>• Bloque 2: Frases recurrentes entre compañeros</p>
+                            <p>• Bloque 3: Acciones y situaciones del día a día</p>
+                            <p>• Bloque 4: Arquetipos de estudio (para repartir premios)</p>
+                        </div>
+                    </div>
+
+                    <button id="btn-create-room" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 active:scale-[0.98] font-bold text-slate-950 shadow-lg shadow-amber-500/25 transition-all cursor-pointer">
+                        Crear Nueva Sala
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================
+             VISTA 2A: SALA DE ESPERA DEL ANFITRIÓN (LOBBY + CONFIGURACIÓN)
+        ==================================================================== -->
+        <section id="view-host-lobby" class="hidden space-y-5">
+            <!-- Código e Invitación QR -->
+            <div class="glass-card rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-5">
+                <div class="space-y-2 text-center sm:text-left">
+                    <span class="text-xs font-bold uppercase tracking-wider text-indigo-400">Código de la Sala</span>
+                    <div class="flex items-center justify-center sm:justify-start gap-3">
+                        <span id="host-room-code-display" class="font-mono text-4xl sm:text-5xl font-extrabold tracking-widest text-white">----</span>
+                        <button id="btn-copy-link" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-indigo-300 flex items-center gap-1.5 transition cursor-pointer">
+                            📋 Copiar enlace
+                        </button>
+                    </div>
+                    <p class="text-xs text-slate-400 max-w-md">
+                        Escanea el código QR desde iPhone o Android o abre el enlace para unirte a la partida de la cena.
+                    </p>
+                    <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
+                        <span id="host-network-status" class="text-[11px] font-semibold text-amber-300">🔄 Conectando sala en tiempo real...</span>
+                        <button id="btn-host-reconnect" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-semibold text-indigo-300 cursor-pointer">
+                            ↻ Refrescar señal
+                        </button>
+                    </div>
+                </div>
+                <div class="bg-white p-3 rounded-2xl shadow-xl shrink-0">
+                    <div id="qrcode-container"></div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <!-- Lista de Participantes y Estudios Conectados -->
+                <div class="lg:col-span-5 glass-card rounded-3xl p-5 flex flex-col justify-between space-y-4">
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="font-bold text-lg text-white">Participantes (<span id="host-player-count">1</span>)</h3>
+                            <span class="text-xs px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold">En línea</span>
+                        </div>
+                        <div id="host-players-list" class="space-y-2 max-h-72 overflow-y-auto custom-scrollbar pr-1"></div>
+                    </div>
+                    <p class="text-xs text-slate-400 bg-slate-900/60 p-3 rounded-xl border border-slate-800">
+                        💡 Mínimo 2 jugadores conectados para iniciar la ronda de preguntas.
+                    </p>
+                </div>
+
+                <!-- Selección de Bloques Temáticos y Duración -->
+                <div class="lg:col-span-7 glass-card rounded-3xl p-5 flex flex-col justify-between space-y-4">
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h3 class="font-bold text-lg text-white">Bloques Temáticos de la Partida</h3>
+                                <p class="text-xs text-slate-400">66 frases oficiales del repertorio clasificadas en 4 bloques</p>
+                            </div>
+                            <span id="active-phrases-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-indigo-500/25 text-indigo-200 border border-indigo-400/30">
+                                66 frases
+                            </span>
+                        </div>
+
+                        <!-- Checkboxes de los 4 bloques -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <label class="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-900/75 border border-amber-500/30 cursor-pointer hover:bg-slate-900 transition">
+                                <input type="checkbox" class="block-filter mt-1 accent-amber-500 w-4 h-4" value="1" checked>
+                                <div class="text-xs">
+                                    <span class="font-bold text-amber-300 block">1. Frases míticas de los jefes</span>
+                                    <span class="text-slate-400">18 frases de jefes a empleados</span>
+                                </div>
+                            </label>
+
+                            <label class="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-900/75 border border-sky-500/30 cursor-pointer hover:bg-slate-900 transition">
+                                <input type="checkbox" class="block-filter mt-1 accent-sky-500 w-4 h-4" value="2" checked>
+                                <div class="text-xs">
+                                    <span class="font-bold text-sky-300 block">2. Recurrentes entre compañeros</span>
+                                    <span class="text-slate-400">11 frases del día a día en mesa</span>
+                                </div>
+                            </label>
+
+                            <label class="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-900/75 border border-emerald-500/30 cursor-pointer hover:bg-slate-900 transition">
+                                <input type="checkbox" class="block-filter mt-1 accent-emerald-500 w-4 h-4" value="3" checked>
+                                <div class="text-xs">
+                                    <span class="font-bold text-emerald-300 block">3. Acciones y situaciones</span>
+                                    <span class="text-slate-400">17 hábitos y traumas de estudio</span>
+                                </div>
+                            </label>
+
+                            <label class="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-900/75 border border-purple-500/30 cursor-pointer hover:bg-slate-900 transition">
+                                <input type="checkbox" class="block-filter mt-1 accent-purple-500 w-4 h-4" value="4" checked>
+                                <div class="text-xs">
+                                    <span class="font-bold text-purple-300 block">4. Arquetipos de estudio</span>
+                                    <span class="text-slate-400">20 premios especiales de estudio</span>
+                                </div>
+                            </label>
+                        </div>
+
+                        <!-- Selector de cantidad de rondas -->
+                        <div class="bg-slate-900/70 p-3.5 rounded-2xl border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                                <span class="text-xs font-bold text-white block">Duración de la partida</span>
+                                <span class="text-[11px] text-slate-400">Cada pregunta dura 20s sincronizados</span>
+                            </div>
+                            <select id="select-game-length" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-indigo-500">
+                                <option value="12">Rápida (12 frases — 4 min)</option>
+                                <option value="20" selected>Cena de Navidad (20 frases — 6.5 min)</option>
+                                <option value="32">Completa (32 frases — 10.5 min)</option>
+                                <option value="ALL">Maratón completo (Todas las activas)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <button id="btn-start-game" class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 active:scale-[0.99] font-extrabold text-slate-950 text-lg shadow-lg shadow-emerald-500/25 transition-all cursor-pointer">
+                        🚀 Iniciar Partida para Todos
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================
+             VISTA 2B: SALA DE ESPERA DEL JUGADOR
+        ==================================================================== -->
+        <section id="view-player-lobby" class="hidden max-w-md mx-auto w-full">
+            <div class="glass-card rounded-3xl p-7 text-center space-y-5">
+                <div class="relative w-20 h-20 mx-auto rounded-full bg-indigo-500/20 border-2 border-indigo-400 flex items-center justify-center text-4xl animate-pulse-ring">
+                    <span id="player-lobby-avatar">😎</span>
+                </div>
+                <div class="space-y-1">
+                    <span class="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold">¡Estás dentro de la sala!</span>
+                    <h2 id="player-lobby-name" class="text-2xl font-extrabold text-white pt-1">Jugador</h2>
+                    <p id="player-lobby-studio" class="text-xs font-semibold text-amber-300">Estudio de Arquitectura</p>
+                    <p id="player-connection-status" class="text-xs font-semibold text-amber-300 pt-1">🔄 Conectando tu móvil con la sala...</p>
+                    <div id="player-retry-box" class="hidden pt-2">
+                        <button id="btn-retry-connect" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 text-xs font-bold cursor-pointer">
+                            ↻ Reintentar conexión
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-slate-900/70 rounded-2xl p-4 border border-slate-800 text-left space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Compañeros en sala</span>
+                        <span id="player-lobby-count" class="text-xs font-bold text-indigo-300">0</span>
+                    </div>
+                    <div id="player-lobby-list" class="flex flex-wrap gap-2 max-h-48 overflow-y-auto custom-scrollbar"></div>
+                </div>
+
+                <div class="flex items-center justify-center gap-2 text-xs text-slate-400">
+                    <span class="w-2 h-2 rounded-full bg-indigo-400 animate-bounce"></span>
+                    Sincronización automática · Todos empezaréis a la vez
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================
+             VISTA 3: PANTALLA DE JUEGO SINCRONIZADA (20 SEGUNDOS POR FRASE)
+        ==================================================================== -->
+        <section id="view-game" class="hidden max-w-2xl mx-auto w-full space-y-4">
+            <!-- Cabecera de Ronda y Temporizador -->
+            <div class="glass-card rounded-2xl p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-indigo-300">
+                        Pregunta <span id="game-round-current" class="text-white">1</span> de <span id="game-round-total">20</span>
+                    </span>
+                    <div class="flex items-center gap-1.5 font-mono font-extrabold text-lg" id="timer-text-wrapper">
+                        <span>⏱️</span>
+                        <span id="game-timer-seconds">20</span>s
+                    </div>
+                </div>
+                <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                    <div id="game-timer-bar" class="h-full bg-gradient-to-r from-emerald-400 via-indigo-500 to-purple-500 transition-all duration-100 ease-linear" style="width: 100%;"></div>
+                </div>
+            </div>
+
+            <!-- Tarjeta de la Frase con su Bloque Temático -->
+            <div class="glass-card rounded-3xl p-6 sm:p-8 text-center space-y-3 border-t-2 border-purple-500/40 relative overflow-hidden">
+                <div class="flex justify-center">
+                    <span id="game-block-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">
+                        Bloque 1 · Frases míticas de los jefes
+                    </span>
+                </div>
+                <blockquote id="game-phrase-text" class="text-xl sm:text-2xl font-extrabold text-white leading-snug">
+                    "Cargando frase..."
+                </blockquote>
+                <p id="game-phrase-subtitle" class="text-xs text-slate-400">
+                    Selecciona a una o varias personas de cualquier estudio
+                </p>
+            </div>
+
+            <!-- ESTADO A: SELECCIÓN DE JUGADORES -->
+            <div id="game-voting-area" class="space-y-4">
+                <div id="game-players-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+
+                <button id="btn-submit-vote" disabled class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 hover:from-indigo-500 hover:to-purple-500 active:scale-[0.98] font-extrabold text-white text-base shadow-lg transition-all cursor-pointer disabled:cursor-not-allowed">
+                    Confirmar Selección
+                </button>
+            </div>
+
+            <!-- ESTADO B: ESPERA SINCRONIZADA TRAS RESPONDER -->
+            <div id="game-waiting-area" class="hidden glass-card rounded-3xl p-7 text-center space-y-4 border border-emerald-500/30">
+                <div class="w-16 h-16 mx-auto rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-3xl">
+                    ✅
+                </div>
+                <div class="space-y-1">
+                    <h3 class="text-xl font-extrabold text-white">¡Respuesta registrada!</h3>
+                    <p class="text-sm text-slate-300">
+                        Esperando a que finalicen los <span id="waiting-seconds-left" class="font-mono font-bold text-indigo-300">12</span> segundos para pasar todos juntos a la siguiente frase.
+                    </p>
+                </div>
+                <div id="waiting-my-selection" class="flex flex-wrap justify-center gap-2 pt-1"></div>
+            </div>
+        </section>
+
+        <!-- ===================================================================
+             VISTA 4A: FIN DE PARTIDA PARA JUGADORES (PRIVACIDAD DE RESULTADOS)
+        ==================================================================== -->
+        <section id="view-player-end" class="hidden max-w-md mx-auto w-full">
+            <div class="glass-card rounded-3xl p-8 text-center space-y-5 border-t-2 border-amber-500/50">
+                <div class="text-5xl">🥂</div>
+                <div class="space-y-2">
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-white">¡Ronda Finalizada!</h2>
+                    <p class="text-slate-300 text-sm leading-relaxed">
+                        ¡Feliz Navidad a todos los estudios! Los resultados y premios de la noche solo están visibles en la pantalla del <span class="text-amber-300 font-bold">Anfitrión</span>.
+                    </p>
+                </div>
+                <div class="bg-slate-900/70 rounded-2xl p-4 border border-slate-800 text-xs text-slate-400">
+                    👀 ¡Levantad las copas y mirad la pantalla del anfitrión para descubrir quién se lleva cada frase y arquetipo!
+                </div>
+                <button id="btn-player-home" class="w-full py-3 px-5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold transition cursor-pointer">
+                    Volver al Inicio
+                </button>
+            </div>
+        </section>
+
+        <!-- ===================================================================
+             VISTA 4B: RESULTADOS EXCLUSIVOS DEL ANFITRIÓN
+        ==================================================================== -->
+        <section id="view-host-results" class="hidden space-y-6">
+            <div class="glass-card rounded-3xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4 border-t-2 border-amber-500/50">
+                <div>
+                    <span class="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold uppercase tracking-wider">
+                        🏆 Resultados Oficiales · Cena de Arquitectura
+                    </span>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-white mt-2">Veredicto de los Estudios</h2>
+                    <p class="text-xs sm:text-sm text-slate-300">Desglose de atribuciones por bloque temático y estudio protagonista.</p>
+                </div>
+                <div class="flex items-center gap-2.5 shrink-0">
+                    <button id="btn-play-again" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold shadow-lg transition cursor-pointer">
+                        🔄 Nueva Partida
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tarjetas Resumen: Jugador más señalado y Estudio protagonista -->
+            <div id="results-summary-cards" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+
+            <!-- Listado detallado frase por frase -->
+            <div id="results-breakdown-list" class="space-y-4"></div>
+        </section>
+
+    </main>
+
+    <!-- Pie de página -->
+    <footer class="w-full max-w-4xl mx-auto px-4 py-4 text-center text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-center gap-2">
+        <span>¿Quién Dijo Qué? · Cena de Navidad Estudios de Arquitectura · <span class="text-slate-400 font-semibold">v1.1</span> · Sincronización en tiempo real</span>
+        <button id="btn-download-html" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-indigo-300 font-semibold transition cursor-pointer">
+            ⬇️ Descargar index.html
+        </button>
+    </footer>
+
+    <!-- =======================================================================
+         LÓGICA DE LA APLICACIÓN (JAVASCRIPT) — v1.1
+    ======================================================================== -->
+    <script>
+    const APP_VERSION = '1.1';
+// ... existing code ... -->
+        document.getElementById('btn-play-again').addEventListener('click', () => {
+            if (!state.isHost) return;
+            state.phase = 'LOBBY';
+            state.currentRound = 0;
+            state.votes = {};
+            state.roundSelections.clear();
+            Object.values(state.players).forEach(p => { p.hasVotedCurrent = false; });
+            if (state.timerInterval) clearInterval(state.timerInterval);
+            broadcastRoomState();
+            renderHostLobby();
+            showView('view-host-lobby');
+        });
+
+        document.getElementById('btn-download-html').addEventListener('click', () => {
+            const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+            const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'index.html';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Archivo index.html descargado', 'success');
+        });
+
+        // Verificar si el enlace incluye ?room=CODIGO
+        const urlParams = new URLSearchParams(window.location.search);
+// ... existing code ... -->
