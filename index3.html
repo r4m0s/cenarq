@@ -388,9 +388,12 @@
                 </div>
                 <!-- Viñeta cómica ilustrativa de la frase -->
                 <div id="game-phrase-illustration" class="w-full max-w-xs mx-auto rounded-2xl overflow-hidden bg-slate-900/80 border border-slate-700/70 shadow-inner"></div>
-                <blockquote id="game-phrase-text" class="text-lg sm:text-2xl font-extrabold text-white leading-snug">
-                    "Cargando frase..."
-                </blockquote>
+                <div class="space-y-1.5">
+                    <blockquote id="game-phrase-text" class="text-lg sm:text-2xl font-extrabold text-white leading-snug">
+                        "Cargando frase..."
+                    </blockquote>
+                    <p id="game-phrase-note" class="hidden font-sans text-xs sm:text-sm italic font-normal text-indigo-200/90 max-w-xl mx-auto leading-relaxed"></p>
+                </div>
                 <p id="game-phrase-subtitle" class="text-xs text-slate-400">
                     Selecciona a una o varias personas de cualquier estudio
                 </p>
@@ -424,18 +427,21 @@
              VISTA 4A: FIN DE PARTIDA PARA JUGADORES (PRIVACIDAD DE RESULTADOS)
         ==================================================================== -->
         <section id="view-player-end" class="hidden max-w-md mx-auto w-full">
-            <div class="glass-card rounded-3xl p-8 text-center space-y-5 border-t-2 border-amber-500/50">
-                <div class="text-5xl">🥂</div>
+            <div class="glass-card rounded-3xl p-8 text-center space-y-5 border-t-2 border-amber-500/40">
+                <div class="w-20 h-20 mx-auto rounded-full bg-amber-500/20 text-amber-300 flex items-center justify-center text-4xl">
+                    🏆
+                </div>
                 <div class="space-y-2">
                     <h2 class="text-2xl sm:text-3xl font-extrabold text-white">¡Ronda Finalizada!</h2>
-                    <p class="text-slate-300 text-sm leading-relaxed">
-                        ¡Feliz Navidad a todos los estudios! Los resultados y premios de la noche solo están visibles en la pantalla del <span class="text-amber-300 font-bold">Anfitrión</span>.
+                    <p class="text-sm text-slate-300 leading-relaxed">
+                        ¡Se acabó el tiempo! Todos los votos de los estudios han sido enviados al anfitrión.
                     </p>
                 </div>
-                <div class="bg-slate-900/70 rounded-2xl p-4 border border-slate-800 text-xs text-slate-400">
-                    👀 ¡Levantad las copas y mirad la pantalla del anfitrión para descubrir quién se lleva cada frase y arquetipo!
+                <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 text-xs text-indigo-200 space-y-1">
+                    <p class="font-bold text-white">👀 ¡Todos a mirar la pantalla del anfitrión!</p>
+                    <p>Solo el anfitrión tiene acceso al veredicto final de cada frase y a los premios de estudio.</p>
                 </div>
-                <button id="btn-player-home" class="w-full py-3 px-5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold transition cursor-pointer">
+                <button id="btn-player-home" class="w-full py-3.5 px-6 rounded-2xl bg-slate-800 hover:bg-slate-700 text-sm font-bold text-white transition cursor-pointer">
                     Volver al Inicio
                 </button>
             </div>
@@ -445,108 +451,100 @@
              VISTA 4B: RESULTADOS EXCLUSIVOS DEL ANFITRIÓN
         ==================================================================== -->
         <section id="view-host-results" class="hidden space-y-6">
-            <div class="glass-card rounded-3xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4 border-t-2 border-amber-500/50">
+            <div class="glass-card rounded-3xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4 border-t-2 border-amber-400/50">
                 <div>
-                    <span class="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold uppercase tracking-wider">
-                        🏆 Resultados Oficiales · Cena de Arquitectura
-                    </span>
-                    <h2 class="text-2xl sm:text-3xl font-extrabold text-white mt-2">Veredicto de los Estudios</h2>
-                    <p class="text-xs sm:text-sm text-slate-300">Desglose de atribuciones por bloque temático y estudio protagonista.</p>
+                    <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Resultados Oficiales · Cena de Navidad</span>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-white">Veredicto de los Estudios</h2>
                 </div>
-                <div class="flex items-center gap-2.5 shrink-0">
-                    <button id="btn-play-again" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold shadow-lg transition cursor-pointer">
-                        🔄 Nueva Partida
-                    </button>
-                </div>
+                <button id="btn-play-again" class="px-5 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 font-bold text-sm text-white shadow-lg transition cursor-pointer">
+                    🔄 Nueva Partida con el Grupo
+                </button>
             </div>
 
-            <!-- Tarjetas Resumen: Jugador más señalado y Estudio protagonista -->
-            <div id="results-summary-cards" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+            <!-- Resumen Destacado (Persona más votada y Estudio protagonista) -->
+            <div id="results-summary-cards" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
 
-            <!-- Listado detallado frase por frase -->
+            <!-- Desglose detallado por frase y bloque -->
             <div id="results-breakdown-list" class="space-y-4"></div>
         </section>
 
     </main>
 
     <!-- Pie de página -->
-    <footer class="w-full max-w-4xl mx-auto px-4 py-4 text-center text-xs text-slate-500">
-        ¿Quién Dijo Qué? · Cena de Navidad Estudios de Arquitectura · <span class="text-slate-400 font-semibold">v1.0</span> · Sincronización en tiempo real
+    <footer class="w-full max-w-4xl mx-auto px-4 py-4 text-center text-[11px] text-slate-500">
+        ¿Quién Dijo Qué? · Cena de Navidad Estudios de Arquitectura · Modo Sincronizado 20s · <span class="text-slate-400 font-semibold">v1.0</span>
     </footer>
 
     <!-- =======================================================================
-         LÓGICA DE LA APLICACIÓN (JAVASCRIPT) — VERSIÓN 1.0 + VIÑETAS CÓMICAS
+         LÓGICA DE LA APLICACIÓN (SINCRONIZACIÓN MQTT WSS + REPERTORIO PDF)
     ======================================================================== -->
     <script>
-    const APP_VERSION = '1.0';
-    (function() {
+    (() => {
         const ROUND_DURATION_MS = 20000; // 20 segundos exactos sincronizados
 
+        // Colección completa de 16 avatares
         const AVATARS = [
-            '🏛️', '📐', '👷', '硬', '👓', '☕', '🖊️', '🧱',
-            '🏗️', '🎨', '💻', '📏', '🦉', '🦊', '🎄', '🥂'
-        ].map(a => a === '硬' ? '⛑️' : a);
+            '🏛️', '📐', '👷‍♂️', '👷‍♀️', '🧑‍🎨', '🤓', '😎', '🧐',
+            '☕', '💻', '📏', '✏️', '🏗️', '🎄', '🎅', '🥂'
+        ];
 
+        // Metadatos visuales de los 4 bloques temáticos del PDF
         const BLOCK_META = {
             1: {
-                short: 'Bloque 1 · Jefes a empleados',
-                title: '1. Frases míticas de los jefes a los empleados',
+                title: 'Bloque 1 · Frases míticas de los jefes a los empleados',
                 badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-400/30',
-                subtitle: '¿Qué jefe o responsable de estudio dice esto?'
+                subtitle: '¿Qué jefe o responsable diría esto sin despeinarse?'
             },
             2: {
-                short: 'Bloque 2 · Entre compañeros',
-                title: '2. Frases recurrentes entre compañeros',
+                title: 'Bloque 2 · Frases recurrentes entre compañeros',
                 badgeClass: 'bg-sky-500/20 text-sky-300 border-sky-400/30',
-                subtitle: '¿A quién has oído decir esto en la mesa del estudio?'
+                subtitle: '¿A quién has oído decir esto en la mesa de al lado?'
             },
             3: {
-                short: 'Bloque 3 · Día a día en el estudio',
-                title: '3. Acciones y situaciones del día a día',
+                title: 'Bloque 3 · Acciones y situaciones del día a día',
                 badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30',
-                subtitle: '¿Quién protagoniza esta escena en el estudio?'
+                subtitle: '¿Quién protagoniza esta escena cada semana en el estudio?'
             },
             4: {
-                short: 'Bloque 4 · Arquetipos (Premios)',
-                title: '4. Arquetipos de estudio (para repartir premios)',
+                title: 'Bloque 4 · Arquetipos de estudio (Premios)',
                 badgeClass: 'bg-purple-500/20 text-purple-300 border-purple-400/30',
-                subtitle: '¿Quién merece llevarse este premio esta noche?'
+                subtitle: 'Vota quién merece llevarse este premio honorífico esta noche'
             }
         };
 
-        // Las 66 frases oficiales del PDF clasificadas en sus 4 bloques temáticos
+        // Las 66 frases oficiales del PDF clasificadas en sus 4 bloques temáticos (con aclaraciones completas)
         const MASTER_PHRASES = [
             // BLOQUE 1: Frases míticas de los jefes a los empleados (1-18)
             { id: 1, block: 1, text: '"Esto es un proyecto rápido, en una tarde lo tenéis ventilado." (Edificio de 200 viviendas con una parcela en L y desnivel de 8m).' },
             { id: 2, block: 1, text: '"Hay que darle una vuelta, no acaba de quedar bien." (Vuelta nº 15 y seguimos).' },
-            { id: 3, block: 1, text: '"No podemos hacer eso, es muy caro." (Salón-cocina-comedor como espacio polivalente con 3 ámbitos, tabiques de papel y ventanas de metacrilato si sobra dinero).' },
+            { id: 3, block: 1, text: '"No podemos hacer eso, es muy caro." (Traducción: el cliente no tiene un duro, vendemos un salón cocina comedor como espacio polivalente con 3 ámbitos que suena mejor, los tabiques son de papel y los cerramientos de cartón, las ventanas con vidrio son opcionales si sobra dinero si no colocamos metacrilato).' },
             { id: 4, block: 1, text: '"¿Cómo vas con lo mío?" (Preguntado 10 minutos después de ponerte con ello).' },
-            { id: 5, block: 1, text: '"Me gusta, pero hazme tres opciones más totalmente distintas para comparar." (A ver si una de esas 3 es la que a mí me gusta).' },
+            { id: 5, block: 1, text: '"Me gusta, pero hazme tres opciones más totalmente distintas para comparar." (A ver si con suerte una de esas 3 distintas es la que a mí me gusta).' },
             { id: 6, block: 1, text: '"¿Por qué habéis puesto esta distribución así?" (Fue idea suya hace dos semanas).' },
             { id: 7, block: 1, text: '"Que se vea más limpio, más ordenado, más simétrico." (La planta tiene forma de ameba).' },
             { id: 8, block: 1, text: '"Imprímelo en A1 para verlo bien, que en pantalla engaña." (Igual lo que hacen falta son gafas graduadas).' },
             { id: 9, block: 1, text: '"Eso en obra ya se arreglará." (Sorpresa: no se arregló e incluso se pregunta por qué nadie lo solucionó antes).' },
-            { id: 10, block: 1, text: '"Ponedle unos arbolitos y unas personitas para que el cliente lo entienda." (La propuesta es una castaña, pero con arbolitos funciona mejor).' },
-            { id: 11, block: 1, text: '"No os liéis con los detalles constructivos, es solo un anteproyecto." (A los 5 minutos pide un sofá con cojines y hornillos simétricos).' },
-            { id: 12, block: 1, text: '"¿Quién ha tocado mi archivo? Tenía cosas dibujadas y ya no están." (Bloques explotados, capas inventadas y polilíneas en 3D: el combo dominicano).' },
-            { id: 13, block: 1, text: '"Vamos un poco justos de tiempo, hay que cerrar cosas." (Lleva 5 semanas mirando Pinterest y a última hora se dibuja todo en 2 días).' },
-            { id: 14, block: 1, text: '"¿Eso cumple normativa? Bueno, mejor lo ponemos así." (La eterna carta del cumplimiento de normativa para hacer los cambios que quiere).' },
-            { id: 15, block: 1, text: '"Ya estáis con los dichosos bloques, yo no sé qué os aporta, así no hay quien dibuje." (Un infierno de capas, colores y polilíneas en 3D por todo el dibujo).' },
-            { id: 16, block: 1, text: '"Vamos a ir levantando un 3D y haciendo un render para ver la pinta que tiene." (Aún no sabemos ni para qué uso es el edificio ni dónde está la parcela).' },
-            { id: 17, block: 1, text: '"¿Eso no lo hace la IA?" (La IA hace el trabajo sola, pero no hace esos comentarios en obra al albañil por si le tiran un ladrillo).' },
+            { id: 10, block: 1, text: '"Ponedle unos arbolitos y unas personitas para que el cliente lo entienda." (La propuesta es una castaña, pero si tiene arbolitos y personas ya funciona mejor).' },
+            { id: 11, block: 1, text: '"No os liéis con los detalles constructivos, es solo un anteproyecto." (A los 5 minutos indica que se coloque un sofá con cojines en la planta y que los hornillos de la vitro sean simétricos).' },
+            { id: 12, block: 1, text: '"¿Quién ha tocado mi archivo? Tenía cosas dibujadas y ya no están." (Bloques explotados, campos desvinculados, elementos en capas inventadas y polilíneas en 3D, el combo dominicano).' },
+            { id: 13, block: 1, text: '"Vamos un poco justos de tiempo, hay que cerrar cosas." (Lleva 5 semanas viendo ideas en revistas de arquitectura o Pinterest cambiando materiales, fachada, despieces sin convencerle ninguna. A última hora se escoge la peor combinación posible y se dibuja en 2 días).' },
+            { id: 14, block: 1, text: '"¿Eso cumple normativa? Bueno, mejor lo ponemos así." (La eterna carta del cumplimiento de normativa para hacer los cambios que quiere; sorpresa: la normativa no era el problema).' },
+            { id: 15, block: 1, text: '"Ya estáis con los dichosos bloques, yo no sé qué os aporta, así no hay quien dibuje." (El orden y la estructuración de ficheros coarta su libertad; sin bloques la vida sería más sencilla y un infierno de capas, colores y polilíneas en 3D por todo el dibujo).' },
+            { id: 16, block: 1, text: '"Vamos a ir levantando un 3D y haciendo un render para ver la pinta que tiene." (Aún no sabemos ni para qué uso se destina el edificio ni dónde está la parcela, pero ya hay render para vender la idea al promotor).' },
+            { id: 17, block: 1, text: '"¿Eso no lo hace la IA?" (La IA es esa entidad que sale en las noticias y al parecer hace el trabajo sola, pero no hace esos comentarios en obra al albañil por si le tiran un ladrillo a la cabeza).' },
             { id: 18, block: 1, text: '"El PDF pesa mucho, haced que pese 10 MB." (Es su unidad de medida, da igual que el fichero pese 1 TB, seguro que se puede comprimir).' },
 
             // BLOQUE 2: Frases recurrentes entre compañeros (19-29)
-            { id: 19, block: 2, text: '"Se me ha cerrado el AutoCAD sin guardar. ¿Cómo recupero lo que perdí?" (No sabe lo que es Ctrl+S y lleva 5 horas sin guardar).' },
-            { id: 20, block: 2, text: '"¿Quién ha dibujado todo en color? Hay que colocar todo por capa si no luego pasa lo que pasa."' },
-            { id: 21, block: 2, text: '"El plotter/impresora se ha vuelto a atascar, yo le di a imprimir y da error." (Levanta las manos del teclado y se declara inocente).' },
-            { id: 22, block: 2, text: '"¿Alguien sabe dónde está la carpeta de DEFINITIVO_FINAL_V3_AHORASI?"' },
-            { id: 23, block: 2, text: '"Llevo todo el día moviendo un tabique 5 centímetros a la derecha y luego a la izquierda."' },
-            { id: 24, block: 2, text: '"Bueno, este pilar no coincide en la vertical, pero apeamos y listo, que si no me jode la distribución."' },
-            { id: 25, block: 2, text: '"Eso no es así, míralo en el CTE o en las NHV." (No se lo ha mirado nunca, pero te obliga a mirártelo a ti).' },
-            { id: 26, block: 2, text: '"¿Para qué demonios vas a hacer una sección, si todavía no tengo la planta lista?" (Tarda 7 semanas en cerrar la planta y tenéis 8 para entregar).' },
+            { id: 19, block: 2, text: '"Se me ha cerrado el AutoCAD sin guardar. ¿Cómo recupero lo que perdí?" (No sabe lo que es Ctrl+S, ni configurar el guardado automático, lleva 5 horas sin guardar).' },
+            { id: 20, block: 2, text: '"¿Quién ha dibujado todo en color? Hay que colocar todo por capa si no luego pasa lo que pasa." (Tiene su vida organizada por capas, si le falta una o le cambias el color ya se le ha jodido el día).' },
+            { id: 21, block: 2, text: '"El plotter/impresora se ha vuelto a atascar, yo le di a imprimir y da error." (Al mínimo problema levanta las manos del teclado y se declara inocente ante el juez).' },
+            { id: 22, block: 2, text: '"¿Alguien sabe dónde está la carpeta de DEFINITIVO_FINAL_V3_AHORASI?" (Todos lo miráis con cara de póker, sabiendo que en algún momento también habéis nombrado algún archivo igual).' },
+            { id: 23, block: 2, text: '"Llevo todo el día moviendo un tabique 5 centímetros a la derecha y luego a la izquierda." (Decisiones que parecen insignificantes pero que marcan toda la diferencia, sobre todo cuando llevas una semana cambiándolo sin avanzar en el resto).' },
+            { id: 24, block: 2, text: '"Bueno, este pilar no coincide en la vertical, pero apeamos y listo, que si no me jode la distribución." (Coordinar disciplinas no va con él, prefiere la libertad de la distribución sin contar con la estructura e instalaciones, total son accesorias).' },
+            { id: 25, block: 2, text: '"Eso no es así, míralo en el CTE o en las NHV." (No se lo ha mirado nunca, le suena de oídas, pero te obliga a mirártelo tú que lo tenías claro y sí te lo habías mirado).' },
+            { id: 26, block: 2, text: '"¿Para qué demonios vas a hacer una sección, si todavía no tengo la planta lista?" (Su planta lo es todo, avanzar sin ella es perder el tiempo; tarda 7 semanas en cerrarla y tenéis 8 para la entrega de toda la documentación).' },
             { id: 27, block: 2, text: '"Esto en Rhino salía en dos clics."' },
-            { id: 28, block: 2, text: '"No me da la vida para maquetar todo." (Se agobia definiendo los milímetros entre ventanas mientras sus compañeros pelean con el proyecto).' },
+            { id: 28, block: 2, text: '"No me da la vida para maquetar todo." (Se agobia definiendo los milímetros exactos entre ventanas de la presentación y componiendo su obra magna, mientras sus compañeros se han peleado con la distribución, normativa, modelado 3D, etc.).' },
             { id: 29, block: 2, text: '"Hoy me voy a mi hora." (Vuelves 2 horas más tarde y sigue ahí).' },
 
             // BLOQUE 3: Acciones y situaciones del día a día (30-46)
@@ -569,10 +567,10 @@
             { id: 46, block: 3, text: 'Suspirar sonoramente cada vez que entra un correo con el asunto "Cambios".' },
 
             // BLOQUE 4: Arquetipos de estudio (para repartir premios) (47-66)
-            { id: 47, block: 4, text: 'El Señor/a de los Renders: Vive en V-Ray, Corona o Lumion. Su ordenador suena como un avión y siempre dice "falta postproducción en Photoshop".' },
+            { id: 47, block: 4, text: 'El Señor/a de los Renders: Vive en V-Ray, Corona o Lumion. Su ordenador suena como un avión despegando y siempre dice "falta postproducción en Photoshop".' },
             { id: 48, block: 4, text: 'El Purista del Detalle: Pasa tres días dibujando el encuentro de un vierteaguas que nadie va a mirar jamás.' },
             { id: 49, block: 4, text: 'El Coleccionista de Capas: Tiene 400 capas en AutoCAD llamadas Capa 1, Capa 1 copia, No borrar, Provisional.' },
-            { id: 50, block: 4, text: 'El/La de "Yo lo hago en BIM": Mira por encima del hombro a los que usan CAD y predica la palabra de Revit como una religión.' },
+            { id: 50, block: 4, text: 'El/La de "Yo lo hago en BIM": Mira por encima del hombro a los que siguen usando CAD y predica la palabra de Revit como una religión.' },
             { id: 51, block: 4, text: 'El/La Superviviente: Dice que sí a todo, sabe dónde están todas las carpetas y es el único que sabe arreglar la impresora.' },
             { id: 52, block: 4, text: 'El/La Minimalista Extremo: Viste siempre de negro, usa gafas de pasta redondas y odia cualquier cosa que no sea hormigón visto, madera clara o acero negro.' },
             { id: 53, block: 4, text: 'El/La de los Concursos: Vive a base de cafeína, duerme debajo de la mesa la noche antes de la entrega y solo sabe hablar en diagramas conceptuales.' },
@@ -590,6 +588,19 @@
             { id: 65, block: 4, text: 'El/La de las Excusas Informáticas: "Es que el ordenador va lentísimo hoy" (lleva una hora mirando pisos en Idealista).' },
             { id: 66, block: 4, text: 'El/La Amante del Papel Vegetal: Gasta más croquis al día que un estudio entero en un mes.' }
         ];
+
+        // Separa la frase principal entre comillas de su aclaración final entre paréntesis
+        function splitPhraseAndNote(rawText) {
+            const text = String(rawText || '').trim();
+            const match = text.match(/^(".*?")\s*(\([^()]+\)\.?)$/);
+            if (match) {
+                return {
+                    main: match[1].trim(),
+                    note: match[2].trim()
+                };
+            }
+            return { main: text, note: '' };
+        }
 
         // Generador de viñetas cómicas en SVG para ejemplificar cada frase de forma humorística
         function getComicIllustrationForPhrase(phrase) {
@@ -1371,7 +1382,16 @@
             badge.className = `inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${blockInfo.badgeClass}`;
 
             document.getElementById('game-phrase-illustration').innerHTML = getComicIllustrationForPhrase(currentPhraseObj);
-            document.getElementById('game-phrase-text').textContent = currentPhraseObj.text;
+            const parsedPhrase = splitPhraseAndNote(currentPhraseObj.text);
+            document.getElementById('game-phrase-text').textContent = parsedPhrase.main;
+            const noteEl = document.getElementById('game-phrase-note');
+            if (parsedPhrase.note) {
+                noteEl.textContent = parsedPhrase.note;
+                noteEl.classList.remove('hidden');
+            } else {
+                noteEl.textContent = '';
+                noteEl.classList.add('hidden');
+            }
             document.getElementById('game-phrase-subtitle').textContent = blockInfo.subtitle;
 
             document.getElementById('game-voting-area').classList.remove('hidden');
@@ -1627,6 +1647,7 @@
                         `;
                     }).join('');
 
+                const parsedPhrase = splitPhraseAndNote(phraseObj.text);
                 return `
                     <div class="glass-card rounded-3xl p-5 sm:p-6 space-y-4">
                         <div class="space-y-1.5">
@@ -1636,7 +1657,8 @@
                                     ${blockInfo.title}
                                 </span>
                             </div>
-                            <h4 class="text-base sm:text-lg font-extrabold text-white leading-snug">${escapeHtml(phraseObj.text)}</h4>
+                            <h4 class="text-base sm:text-lg font-extrabold text-white leading-snug">${escapeHtml(parsedPhrase.main)}</h4>
+                            ${parsedPhrase.note ? `<p class="font-sans text-xs sm:text-sm italic font-normal text-indigo-200/90 leading-relaxed">${escapeHtml(parsedPhrase.note)}</p>` : ''}
                         </div>
                         <div class="space-y-3 pt-1">
                             ${barsHtml}
