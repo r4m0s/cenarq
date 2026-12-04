@@ -305,14 +305,20 @@
             <div class="glass-card rounded-2xl p-6 text-center space-y-3">
                 <div id="player-lobby-avatar" class="w-20 h-20 mx-auto rounded-2xl bg-brand-surface border border-white/15 flex items-center justify-center text-4xl shadow-inner animate-pulse-slow">
                     😎
+                </div>
+                <div>
+                    <h2 id="player-lobby-name" class="font-display text-2xl font-extrabold text-white">Jugador</h2>
+                    <p id="player-lobby-studio" class="text-xs font-semibold text-brand-cyan">🏛️ Estudio</p>
+                </div>
+                <div class="flex flex-col items-center gap-1">
                     <span id="player-connection-status" class="text-xs text-amber-300 font-semibold pt-1">🔄 Conectando con el anfitrión...</span>
                     <div id="player-retry-box" class="hidden pt-2">
                         <button id="btn-retry-connect" type="button" class="px-3.5 py-1.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-200 text-xs font-bold cursor-pointer">
                             🔄 Reintentar conexión P2P
                         </button>
                     </div>
-                    <p class="text-sm text-gray-400 pt-1">Esperando a que el anfitrión inicie la partida...</p>
                 </div>
+                <p class="text-sm text-gray-400 pt-1">Esperando a que el anfitrión inicie la partida...</p>
             </div>
 
             <div class="glass-card rounded-2xl p-5 space-y-3">
@@ -527,6 +533,19 @@
         { id: 58, block: 4, text: '🏆 El/La Ingeniero/a Frustrado/a', note: 'Le encanta calcular vigas y predimensionar pilares a ojo aunque nadie se lo haya pedido.' },
         { id: 59, block: 4, text: '🏆 El/La Rey/Reina del InDesign', note: 'Maqueta los dossiers tan bonitos que hasta el proyecto más mediocre parece candidato al Premio Pritzker.' },
         { id: 60, block: 4, text: '🏆 El/La Artesano/a de las Maquetas', note: 'Siempre tiene los dedos llenos de pegamento rápido y cortes de cúter en el pulgar.' },
+        { id: 61, block: 4, text: '🏆 El/La Optimista Crónico/a', note: 'A las 17:00 dice "esto en un ratito lo tenemos", y a las 23:00 sigue dibujando carpinterías.' },
+        { id: 62, block: 4, text: '🏆 El/La Desaparecido/a de los Viernes', note: 'A partir de las 14:00 del viernes su silla está vacía y su correo en modo avión.' },
+        { id: 63, block: 4, text: '🏆 El/La Crítico/a de Arquitectura', note: 'No ha construido ni un garaje, pero te hace una reseña destructiva de la última obra de Herzog & de Meuron mientras come un táper.' },
+        { id: 64, block: 4, text: '🏆 El/La Saboteador/a de Plotters', note: 'Cada vez que toca el botón de imprimir, la máquina pide cambio de cabezales, tinta o papel.' },
+        { id: 65, block: 4, text: '🏆 El/La de las Excusas Informáticas', note: '"Es que el ordenador va lentísimo hoy" (lleva una hora mirando pisos en Idealista).' },
+        { id: 66, block: 4, text: '🏆 El/La Amante del Papel Vegetal', note: 'Gasta más croquis al día que un estudio entero en un mes.' }
+    ];
+
+    const AVATARS = [
+        '😎', '🤓', '📐', '🏛️', '👷', '👩‍💼', '🧑‍💻', '☕',
+        '🦉', '🦊', '🦁', '🐼', '🤖', '🧙‍♂️', '🦄', '👑'
+    ];
+
     // Servidores STUN/TURN públicos para máxima compatibilidad en GitHub Pages entre móviles (4G/5G y Wi-Fi)
     const PEER_CONFIG = {
         debug: 0,
