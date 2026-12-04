@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!-- ===========================================================================
      ¿QUIÉN DIJO QUÉ? — EDICIÓN NAVIDAD ESTUDIOS DE ARQUITECTURA
-     VERSIÓN: 1.0 (Estable · Sincronización WSS MQTT + 66 Frases en 4 Bloques)
+     VERSIÓN: 1.0 + Ilustraciones Cómicas por Frase
 ============================================================================ -->
 <html lang="es">
 <head>
@@ -379,14 +379,16 @@
                 </div>
             </div>
 
-            <!-- Tarjeta de la Frase con su Bloque Temático -->
-            <div class="glass-card rounded-3xl p-6 sm:p-8 text-center space-y-3 border-t-2 border-purple-500/40 relative overflow-hidden">
+            <!-- Tarjeta de la Frase con su Bloque Temático e Ilustración Cómica -->
+            <div class="glass-card rounded-3xl p-5 sm:p-7 text-center space-y-3 border-t-2 border-purple-500/40 relative overflow-hidden">
                 <div class="flex justify-center">
                     <span id="game-block-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">
                         Bloque 1 · Frases míticas de los jefes
                     </span>
                 </div>
-                <blockquote id="game-phrase-text" class="text-xl sm:text-2xl font-extrabold text-white leading-snug">
+                <!-- Viñeta cómica ilustrativa de la frase -->
+                <div id="game-phrase-illustration" class="w-full max-w-xs mx-auto rounded-2xl overflow-hidden bg-slate-900/80 border border-slate-700/70 shadow-inner"></div>
+                <blockquote id="game-phrase-text" class="text-lg sm:text-2xl font-extrabold text-white leading-snug">
                     "Cargando frase..."
                 </blockquote>
                 <p id="game-phrase-subtitle" class="text-xs text-slate-400">
@@ -468,19 +470,1193 @@
     </main>
 
     <!-- Pie de página -->
-    <footer class="w-full max-w-4xl mx-auto px-4 py-4 text-center text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-center gap-2">
-        <span>¿Quién Dijo Qué? · Cena de Navidad Estudios de Arquitectura · <span class="text-slate-400 font-semibold">v1.1</span> · Sincronización en tiempo real</span>
-        <button id="btn-download-html" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-indigo-300 font-semibold transition cursor-pointer">
-            ⬇️ Descargar index.html
-        </button>
+    <footer class="w-full max-w-4xl mx-auto px-4 py-4 text-center text-xs text-slate-500">
+        ¿Quién Dijo Qué? · Cena de Navidad Estudios de Arquitectura · <span class="text-slate-400 font-semibold">v1.0</span> · Sincronización en tiempo real
     </footer>
 
     <!-- =======================================================================
-         LÓGICA DE LA APLICACIÓN (JAVASCRIPT) — v1.1
+         LÓGICA DE LA APLICACIÓN (JAVASCRIPT) — VERSIÓN 1.0 + VIÑETAS CÓMICAS
     ======================================================================== -->
     <script>
-    const APP_VERSION = '1.1';
-// ... existing code ... -->
+    const APP_VERSION = '1.0';
+    (function() {
+        const ROUND_DURATION_MS = 20000; // 20 segundos exactos sincronizados
+
+        const AVATARS = [
+            '🏛️', '📐', '👷', '硬', '👓', '☕', '🖊️', '🧱',
+            '🏗️', '🎨', '💻', '📏', '🦉', '🦊', '🎄', '🥂'
+        ].map(a => a === '硬' ? '⛑️' : a);
+
+        const BLOCK_META = {
+            1: {
+                short: 'Bloque 1 · Jefes a empleados',
+                title: '1. Frases míticas de los jefes a los empleados',
+                badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-400/30',
+                subtitle: '¿Qué jefe o responsable de estudio dice esto?'
+            },
+            2: {
+                short: 'Bloque 2 · Entre compañeros',
+                title: '2. Frases recurrentes entre compañeros',
+                badgeClass: 'bg-sky-500/20 text-sky-300 border-sky-400/30',
+                subtitle: '¿A quién has oído decir esto en la mesa del estudio?'
+            },
+            3: {
+                short: 'Bloque 3 · Día a día en el estudio',
+                title: '3. Acciones y situaciones del día a día',
+                badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30',
+                subtitle: '¿Quién protagoniza esta escena en el estudio?'
+            },
+            4: {
+                short: 'Bloque 4 · Arquetipos (Premios)',
+                title: '4. Arquetipos de estudio (para repartir premios)',
+                badgeClass: 'bg-purple-500/20 text-purple-300 border-purple-400/30',
+                subtitle: '¿Quién merece llevarse este premio esta noche?'
+            }
+        };
+
+        // Las 66 frases oficiales del PDF clasificadas en sus 4 bloques temáticos
+        const MASTER_PHRASES = [
+            // BLOQUE 1: Frases míticas de los jefes a los empleados (1-18)
+            { id: 1, block: 1, text: '"Esto es un proyecto rápido, en una tarde lo tenéis ventilado." (Edificio de 200 viviendas con una parcela en L y desnivel de 8m).' },
+            { id: 2, block: 1, text: '"Hay que darle una vuelta, no acaba de quedar bien." (Vuelta nº 15 y seguimos).' },
+            { id: 3, block: 1, text: '"No podemos hacer eso, es muy caro." (Salón-cocina-comedor como espacio polivalente con 3 ámbitos, tabiques de papel y ventanas de metacrilato si sobra dinero).' },
+            { id: 4, block: 1, text: '"¿Cómo vas con lo mío?" (Preguntado 10 minutos después de ponerte con ello).' },
+            { id: 5, block: 1, text: '"Me gusta, pero hazme tres opciones más totalmente distintas para comparar." (A ver si una de esas 3 es la que a mí me gusta).' },
+            { id: 6, block: 1, text: '"¿Por qué habéis puesto esta distribución así?" (Fue idea suya hace dos semanas).' },
+            { id: 7, block: 1, text: '"Que se vea más limpio, más ordenado, más simétrico." (La planta tiene forma de ameba).' },
+            { id: 8, block: 1, text: '"Imprímelo en A1 para verlo bien, que en pantalla engaña." (Igual lo que hacen falta son gafas graduadas).' },
+            { id: 9, block: 1, text: '"Eso en obra ya se arreglará." (Sorpresa: no se arregló e incluso se pregunta por qué nadie lo solucionó antes).' },
+            { id: 10, block: 1, text: '"Ponedle unos arbolitos y unas personitas para que el cliente lo entienda." (La propuesta es una castaña, pero con arbolitos funciona mejor).' },
+            { id: 11, block: 1, text: '"No os liéis con los detalles constructivos, es solo un anteproyecto." (A los 5 minutos pide un sofá con cojines y hornillos simétricos).' },
+            { id: 12, block: 1, text: '"¿Quién ha tocado mi archivo? Tenía cosas dibujadas y ya no están." (Bloques explotados, capas inventadas y polilíneas en 3D: el combo dominicano).' },
+            { id: 13, block: 1, text: '"Vamos un poco justos de tiempo, hay que cerrar cosas." (Lleva 5 semanas mirando Pinterest y a última hora se dibuja todo en 2 días).' },
+            { id: 14, block: 1, text: '"¿Eso cumple normativa? Bueno, mejor lo ponemos así." (La eterna carta del cumplimiento de normativa para hacer los cambios que quiere).' },
+            { id: 15, block: 1, text: '"Ya estáis con los dichosos bloques, yo no sé qué os aporta, así no hay quien dibuje." (Un infierno de capas, colores y polilíneas en 3D por todo el dibujo).' },
+            { id: 16, block: 1, text: '"Vamos a ir levantando un 3D y haciendo un render para ver la pinta que tiene." (Aún no sabemos ni para qué uso es el edificio ni dónde está la parcela).' },
+            { id: 17, block: 1, text: '"¿Eso no lo hace la IA?" (La IA hace el trabajo sola, pero no hace esos comentarios en obra al albañil por si le tiran un ladrillo).' },
+            { id: 18, block: 1, text: '"El PDF pesa mucho, haced que pese 10 MB." (Es su unidad de medida, da igual que el fichero pese 1 TB, seguro que se puede comprimir).' },
+
+            // BLOQUE 2: Frases recurrentes entre compañeros (19-29)
+            { id: 19, block: 2, text: '"Se me ha cerrado el AutoCAD sin guardar. ¿Cómo recupero lo que perdí?" (No sabe lo que es Ctrl+S y lleva 5 horas sin guardar).' },
+            { id: 20, block: 2, text: '"¿Quién ha dibujado todo en color? Hay que colocar todo por capa si no luego pasa lo que pasa."' },
+            { id: 21, block: 2, text: '"El plotter/impresora se ha vuelto a atascar, yo le di a imprimir y da error." (Levanta las manos del teclado y se declara inocente).' },
+            { id: 22, block: 2, text: '"¿Alguien sabe dónde está la carpeta de DEFINITIVO_FINAL_V3_AHORASI?"' },
+            { id: 23, block: 2, text: '"Llevo todo el día moviendo un tabique 5 centímetros a la derecha y luego a la izquierda."' },
+            { id: 24, block: 2, text: '"Bueno, este pilar no coincide en la vertical, pero apeamos y listo, que si no me jode la distribución."' },
+            { id: 25, block: 2, text: '"Eso no es así, míralo en el CTE o en las NHV." (No se lo ha mirado nunca, pero te obliga a mirártelo a ti).' },
+            { id: 26, block: 2, text: '"¿Para qué demonios vas a hacer una sección, si todavía no tengo la planta lista?" (Tarda 7 semanas en cerrar la planta y tenéis 8 para entregar).' },
+            { id: 27, block: 2, text: '"Esto en Rhino salía en dos clics."' },
+            { id: 28, block: 2, text: '"No me da la vida para maquetar todo." (Se agobia definiendo los milímetros entre ventanas mientras sus compañeros pelean con el proyecto).' },
+            { id: 29, block: 2, text: '"Hoy me voy a mi hora." (Vuelves 2 horas más tarde y sigue ahí).' },
+
+            // BLOQUE 3: Acciones y situaciones del día a día (30-46)
+            { id: 30, block: 3, text: 'Quedarse mirando fijamente una línea en la pantalla durante 20 minutos sin mover el ratón.' },
+            { id: 31, block: 3, text: 'Hacer "Ctrl+S" compulsivamente cada tres segundos por puro trauma.' },
+            { id: 32, block: 3, text: 'Medir cosas cotidianas (la mesa del bar, el baño del restaurante) a palmos o a ojo calculando la altura libre.' },
+            { id: 33, block: 3, text: 'Tener 47 pestañas de Chrome abiertas buscando "referencias de escaleras de madera".' },
+            { id: 34, block: 3, text: 'Llamar a un archivo ENTREGA_FINAL, luego ENTREGA_FINAL_BUENA y acabar enviando ENTREGA_DEFINITIVA_ESTA_SI.' },
+            { id: 35, block: 3, text: 'Fingir que entiendes perfectamente un croquis del jefe que parece un encefalograma plano.' },
+            { id: 36, block: 3, text: 'Buscar desesperadamente el lápiz que alguien te ha robado de la mesa.' },
+            { id: 37, block: 3, text: 'Ponerse los auriculares para que nadie te hable (aunque no tengas música puesta).' },
+            { id: 38, block: 3, text: 'Hacer un render nocturno con luces cálidas para disimular que el edificio es un bloque de hormigón triste.' },
+            { id: 39, block: 3, text: 'Poner la misma pareja de ancianos, la misma chica y el mismo perro en todas las secciones desde hace cinco años.' },
+            { id: 40, block: 3, text: 'Mandar un correo adjuntando el archivo... y olvidarse de adjuntar el archivo.' },
+            { id: 41, block: 3, text: 'Tener la mesa llena de post-its amarillos y notas que ya no significan nada.' },
+            { id: 42, block: 3, text: 'Intentar cuadrar la escala de impresión a ojo porque nadie sabe cómo está configurado el espacio papel.' },
+            { id: 43, block: 3, text: 'Discutir apasionadamente durante media hora sobre el grosor de una línea de proyección.' },
+            { id: 44, block: 3, text: 'Hacer zoom infinito en un detalle que en el plano impreso va a medir 2 milímetros.' },
+            { id: 45, block: 3, text: 'Decir "voy al baño" y aprovechar para mirar el móvil 10 minutos escondido.' },
+            { id: 46, block: 3, text: 'Suspirar sonoramente cada vez que entra un correo con el asunto "Cambios".' },
+
+            // BLOQUE 4: Arquetipos de estudio (para repartir premios) (47-66)
+            { id: 47, block: 4, text: 'El Señor/a de los Renders: Vive en V-Ray, Corona o Lumion. Su ordenador suena como un avión y siempre dice "falta postproducción en Photoshop".' },
+            { id: 48, block: 4, text: 'El Purista del Detalle: Pasa tres días dibujando el encuentro de un vierteaguas que nadie va a mirar jamás.' },
+            { id: 49, block: 4, text: 'El Coleccionista de Capas: Tiene 400 capas en AutoCAD llamadas Capa 1, Capa 1 copia, No borrar, Provisional.' },
+            { id: 50, block: 4, text: 'El/La de "Yo lo hago en BIM": Mira por encima del hombro a los que usan CAD y predica la palabra de Revit como una religión.' },
+            { id: 51, block: 4, text: 'El/La Superviviente: Dice que sí a todo, sabe dónde están todas las carpetas y es el único que sabe arreglar la impresora.' },
+            { id: 52, block: 4, text: 'El/La Minimalista Extremo: Viste siempre de negro, usa gafas de pasta redondas y odia cualquier cosa que no sea hormigón visto, madera clara o acero negro.' },
+            { id: 53, block: 4, text: 'El/La de los Concursos: Vive a base de cafeína, duerme debajo de la mesa la noche antes de la entrega y solo sabe hablar en diagramas conceptuales.' },
+            { id: 54, block: 4, text: 'El/La Jefe/a "Un Par de Cositas": Se acerca a tu mesa a las 18:55 diciendo que solo quiere cambiar "una tontería" y te vas a las 22:00.' },
+            { id: 55, block: 4, text: 'El/La Normativo/a: Se sabe el CTE de memoria y te destroza el diseño en dos segundos diciendo "eso no cumple incendios ni accesibilidad".' },
+            { id: 56, block: 4, text: 'El/La Comercial Encubierto/a: No dibuja una línea desde 2018, se pasa el día al teléfono y vendiendo humo de colores a los clientes.' },
+            { id: 57, block: 4, text: 'El/La del "Ctrl + Z" Infinito: Su metodología de trabajo consiste en probar cosas al azar y deshacer hasta que algo medio funciona.' },
+            { id: 58, block: 4, text: 'El/La Ingeniero/a Frustrado/a: Le encanta calcular vigas y predimensionar pilares a ojo aunque nadie se lo haya pedido.' },
+            { id: 59, block: 4, text: 'El/La Rey/Reina del InDesign: Maqueta los dossiers tan bonitos que hasta el proyecto más mediocre parece candidato al Premio Pritzker.' },
+            { id: 60, block: 4, text: 'El/La Artesano/a de las Maquetas: Siempre tiene los dedos llenos de pegamento rápido y cortes de cúter en el pulgar.' },
+            { id: 61, block: 4, text: 'El/La Optimista Crónico/a: A las 17:00 dice "esto en un ratito lo tenemos", y a las 23:00 sigue dibujando carpinterías.' },
+            { id: 62, block: 4, text: 'El/La Desaparecido/a de los Viernes: A partir de las 14:00 del viernes su silla está vacía y su correo en modo avión.' },
+            { id: 63, block: 4, text: 'El/La Crítico/a de Arquitectura: No ha construido ni un garaje, pero te hace una reseña destructiva de la última obra de Herzog & de Meuron mientras come un táper.' },
+            { id: 64, block: 4, text: 'El/La Saboteador/a de Plotters: Cada vez que toca el botón de imprimir, la máquina pide cambio de cabezales, tinta o papel.' },
+            { id: 65, block: 4, text: 'El/La de las Excusas Informáticas: "Es que el ordenador va lentísimo hoy" (lleva una hora mirando pisos en Idealista).' },
+            { id: 66, block: 4, text: 'El/La Amante del Papel Vegetal: Gasta más croquis al día que un estudio entero en un mes.' }
+        ];
+
+        // Generador de viñetas cómicas en SVG para ejemplificar cada frase de forma humorística
+        function getComicIllustrationForPhrase(phrase) {
+            const id = phrase ? phrase.id : 1;
+            const block = phrase ? phrase.block : 1;
+
+            const scenes = {
+                1: { top: '200 VIVIENDAS · PARCELA EN L · 8M DESNIVEL', art: `
+                    <rect x="24" y="62" width="120" height="42" rx="4" fill="#1e293b" stroke="#64748b"/>
+                    <path d="M32 94 L62 84 L95 72 L134 54" stroke="#f59e0b" stroke-width="3" fill="none"/>
+                    <rect x="85" y="34" width="44" height="36" fill="#6366f1" rx="2"/>
+                    <text x="107" y="55" font-size="9" fill="#fff" text-anchor="middle" font-weight="bold">200 VIV</text>
+                    <circle cx="215" cy="48" r="14" fill="#fde047"/>
+                    <text x="215" y="53" font-size="15" text-anchor="middle">😎</text>
+                    <rect x="165" y="68" width="105" height="28" rx="10" fill="#f59e0b"/>
+                    <text x="217" y="85" font-size="10" fill="#0f172a" text-anchor="middle" font-weight="800">"¡EN UNA TARDE!"</text>
+                `},
+                2: { top: 'REVISIÓN DE PROYECTO · VUELTA Nº 15', art: `
+                    <path d="M140 28 A34 34 0 1 1 108 55" stroke="#a855f7" stroke-width="6" fill="none" stroke-linecap="round"/>
+                    <polygon points="103,46 118,52 106,63" fill="#a855f7"/>
+                    <text x="140" y="68" font-size="18" fill="#fff" text-anchor="middle" font-weight="900">V.15</text>
+                    <text x="65" y="70" font-size="28" text-anchor="middle">😵‍💫</text>
+                    <text x="215" y="70" font-size="28" text-anchor="middle">🧐</text>
+                `},
+                3: { top: 'PRESUPUESTO LOW-COST EXTREMO', art: `
+                    <rect x="45" y="34" width="190" height="62" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-dasharray="4 3"/>
+                    <line x1="108" y1="34" x2="108" y2="96" stroke="#475569" stroke-dasharray="2 2"/>
+                    <line x1="172" y1="34" x2="172" y2="96" stroke="#475569" stroke-dasharray="2 2"/>
+                    <text x="76" y="62" font-size="10" fill="#94a3b8" text-anchor="middle">SALÓN</text>
+                    <text x="140" y="62" font-size="10" fill="#94a3b8" text-anchor="middle">COCINA</text>
+                    <text x="204" y="62" font-size="10" fill="#94a3b8" text-anchor="middle">COMEDOR</text>
+                    <text x="140" y="84" font-size="10" fill="#fde047" text-anchor="middle" font-weight="bold">12 m² · TABIQUES DE PAPEL 💸</text>
+                `},
+                4: { top: 'CRONÓMETRO DEL JEFE: 00:10:00', art: `
+                    <circle cx="95" cy="64" r="28" fill="#1e293b" stroke="#ef4444" stroke-width="3"/>
+                    <line x1="95" y1="64" x2="95" y2="44" stroke="#ef4444" stroke-width="3"/>
+                    <line x1="95" y1="64" x2="110" y2="64" stroke="#fff" stroke-width="2.5"/>
+                    <text x="95" y="103" font-size="9" fill="#fca5a5" text-anchor="middle" font-weight="bold">10 MINUTOS</text>
+                    <rect x="142" y="42" width="115" height="36" rx="12" fill="#ef4444"/>
+                    <text x="199" y="64" font-size="11" fill="#fff" text-anchor="middle" font-weight="800">"¿CÓMO VAS?"</text>
+                `},
+                5: { top: 'OPCIONES DE DISTRIBUCIÓN', art: `
+                    <rect x="26" y="38" width="52" height="52" rx="6" fill="#1e293b" stroke="#10b981" stroke-width="2"/>
+                    <text x="52" y="68" font-size="12" fill="#10b981" text-anchor="middle" font-weight="bold">OP. A ✓</text>
+                    <rect x="88" y="38" width="52" height="52" rx="6" fill="#1e293b" stroke="#f59e0b"/>
+                    <text x="114" y="68" font-size="11" fill="#f59e0b" text-anchor="middle">OP. B ?</text>
+                    <rect x="150" y="38" width="52" height="52" rx="6" fill="#1e293b" stroke="#f59e0b"/>
+                    <text x="176" y="68" font-size="11" fill="#f59e0b" text-anchor="middle">OP. C ?</text>
+                    <rect x="212" y="38" width="52" height="52" rx="6" fill="#1e293b" stroke="#f59e0b"/>
+                    <text x="238" y="68" font-size="11" fill="#f59e0b" text-anchor="middle">OP. D ?</text>
+                `},
+                6: { top: 'AMNESIA DE REUNIÓN', art: `
+                    <text x="72" y="72" font-size="34" text-anchor="middle">🤷‍♂️</text>
+                    <path d="M110 64 L165 64" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 3"/>
+                    <text x="205" y="72" font-size="34" text-anchor="middle">🤬</text>
+                    <text x="140" y="102" font-size="10" fill="#fde047" text-anchor="middle" font-weight="bold">"¡PERO SI LO DIJISTE TÚ!"</text>
+                `},
+                7: { top: 'PLANTA AMEBA vs SIMETRÍA', art: `
+                    <path d="M55 64 C40 36, 95 28, 112 52 C130 76, 95 100, 66 90 C44 82, 65 78, 55 64 Z" fill="#6366f1" opacity="0.85"/>
+                    <text x="84" y="68" font-size="10" fill="#fff" text-anchor="middle" font-weight="bold">AMEBA</text>
+                    <line x1="155" y1="30" x2="155" y2="98" stroke="#ef4444" stroke-width="2" stroke-dasharray="4 3"/>
+                    <text x="212" y="62" font-size="11" fill="#fca5a5" text-anchor="middle" font-weight="bold">"¡HAZLA</text>
+                    <text x="212" y="77" font-size="11" fill="#fca5a5" text-anchor="middle" font-weight="bold">SIMÉTRICA!"</text>
+                `},
+                8: { top: 'PLOTTER A1 GIGANTE', art: `
+                    <rect x="42" y="34" width="110" height="66" rx="4" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
+                    <line x1="54" y1="50" x2="140" y2="50" stroke="#334155" stroke-width="2"/>
+                    <line x1="54" y1="66" x2="125" y2="66" stroke="#334155" stroke-width="2"/>
+                    <text x="97" y="88" font-size="12" fill="#0f172a" text-anchor="middle" font-weight="900">PLANO A1</text>
+                    <text x="212" y="72" font-size="34" text-anchor="middle">👓</text>
+                    <text x="212" y="98" font-size="9" fill="#94a3b8" text-anchor="middle">EN PANTALLA ENGAÑA</text>
+                `},
+                9: { top: 'DIRECCIÓN DE OBRA', art: `
+                    <text x="72" y="72" font-size="34" text-anchor="middle">👷‍♂️</text>
+                    <rect x="115" y="42" width="130" height="44" rx="10" fill="#f97316"/>
+                    <text x="180" y="62" font-size="11" fill="#fff" text-anchor="middle" font-weight="800">"EN OBRA YA</text>
+                    <text x="180" y="76" font-size="11" fill="#fff" text-anchor="middle" font-weight="800">SE ARREGLARÁ" 🧱</text>
+                `},
+                10: { top: 'MAQUILLAJE DE PROYECTO', art: `
+                    <rect x="95" y="45" width="90" height="48" fill="#475569"/>
+                    <text x="52" y="85" font-size="32" text-anchor="middle">🌳</text>
+                    <text x="228" y="85" font-size="32" text-anchor="middle">🌲</text>
+                    <text x="122" y="92" font-size="20" text-anchor="middle">🚶</text>
+                    <text x="158" y="92" font-size="20" text-anchor="middle">🐕</text>
+                    <text x="140" y="36" font-size="10" fill="#6ee7b7" text-anchor="middle" font-weight="bold">¡VENDIDO CON ARBOLITOS!</text>
+                `},
+                12: { top: 'ARCHIVO DESTROZADO', art: `
+                    <text x="72" y="72" font-size="34" text-anchor="middle">💥</text>
+                    <text x="180" y="54" font-size="11" fill="#f87171" text-anchor="middle" font-weight="bold">BLOQUES EXPLOTADOS</text>
+                    <text x="180" y="72" font-size="11" fill="#fde047" text-anchor="middle" font-weight="bold">CAPAS INVENTADAS</text>
+                    <text x="180" y="90" font-size="11" fill="#38bdf8" text-anchor="middle" font-weight="bold">POLILÍNEAS EN 3D</text>
+                `},
+                16: { top: 'RENDER SIN PARCELA NI USO', art: `
+                    <rect x="44" y="34" width="192" height="62" rx="8" fill="url(#gRender)" stroke="#a855f7"/>
+                    <defs><linearGradient id="gRender" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#312e81"/><stop offset="100%" stop-color="#be185d"/></linearGradient></defs>
+                    <text x="140" y="62" font-size="13" fill="#fff" text-anchor="middle" font-weight="900">✨ SUPER RENDER 8K ✨</text>
+                    <text x="140" y="82" font-size="10" fill="#fde047" text-anchor="middle">PARCELA: DESCONOCIDA · USO: ???</text>
+                `},
+                17: { top: 'INTELIGENCIA ARTIFICIAL EN OBRA', art: `
+                    <text x="75" y="72" font-size="34" text-anchor="middle">🤖</text>
+                    <text x="140" y="70" font-size="18" fill="#94a3b8" text-anchor="middle">VS</text>
+                    <text x="205" y="72" font-size="34" text-anchor="middle">🧱👷</text>
+                    <text x="140" y="102" font-size="10" fill="#fca5a5" text-anchor="middle" font-weight="bold">"¿ESO NO LO HACE LA IA?"</text>
+                `},
+                18: { top: 'COMPRESIÓN IMPOSIBLE', art: `
+                    <rect x="34" y="45" width="76" height="38" rx="6" fill="#ef4444"/>
+                    <text x="72" y="69" font-size="13" fill="#fff" text-anchor="middle" font-weight="900">1.0 TB</text>
+                    <text x="140" y="69" font-size="20" fill="#fde047" text-anchor="middle">🗜️➡️</text>
+                    <rect x="170" y="45" width="76" height="38" rx="6" fill="#10b981"/>
+                    <text x="208" y="69" font-size="13" fill="#0f172a" text-anchor="middle" font-weight="900">10 MB</text>
+                `},
+                19: { top: 'FATAL ERROR · AUTOCAD', art: `
+                    <rect x="44" y="34" width="192" height="64" rx="8" fill="#7f1d1d" stroke="#ef4444" stroke-width="2"/>
+                    <text x="140" y="58" font-size="13" fill="#fff" text-anchor="middle" font-weight="900">⚠️ FATAL ERROR</text>
+                    <text x="140" y="76" font-size="10" fill="#fecaca" text-anchor="middle">5 HORAS SIN GUARDAR · 0 BACKUPS</text>
+                    <text x="140" y="92" font-size="14" text-anchor="middle">😭😭😭</text>
+                `},
+                21: { top: 'ATASCO EN EL PLOTTER', art: `
+                    <rect x="75" y="46" width="130" height="44" rx="6" fill="#334155" stroke="#94a3b8"/>
+                    <path d="M95 46 L110 28 L130 42 L155 26 L180 46" fill="#f8fafc"/>
+                    <text x="140" y="73" font-size="11" fill="#ef4444" text-anchor="middle" font-weight="900">PAPER JAM ❌</text>
+                    <text x="232" y="75" font-size="28" text-anchor="middle">🙌</text>
+                `},
+                22: { top: 'GESTIÓN DE ARCHIVOS', art: `
+                    <rect x="28" y="38" width="224" height="56" rx="8" fill="#1e293b" stroke="#38bdf8"/>
+                    <text x="140" y="62" font-size="11" fill="#fde047" text-anchor="middle" font-weight="800">📁 DEFINITIVO_FINAL_V3</text>
+                    <text x="140" y="80" font-size="11" fill="#38bdf8" text-anchor="middle" font-weight="800">_AHORASI_ESTE_SI_OK.dwg</text>
+                `},
+                23: { top: 'PRECISIÓN MILIMÉTRICA', art: `
+                    <line x1="140" y1="30" x2="140" y2="96" stroke="#38bdf8" stroke-width="6"/>
+                    <text x="82" y="68" font-size="13" fill="#fde047" text-anchor="middle" font-weight="bold">⬅️ 5 cm</text>
+                    <text x="198" y="68" font-size="13" fill="#fde047" text-anchor="middle" font-weight="bold">5 cm ➡️</text>
+                    <text x="140" y="106" font-size="9" fill="#94a3b8" text-anchor="middle">8 HORAS MOVIENDO EL MISMO TABIQUE</text>
+                `},
+                31: { top: 'REFLEJO CONDICIONADO', art: `
+                    <rect x="52" y="42" width="74" height="44" rx="8" fill="#334155" stroke="#94a3b8" stroke-width="2"/>
+                    <text x="89" y="69" font-size="15" fill="#fff" text-anchor="middle" font-weight="900">Ctrl</text>
+                    <text x="140" y="69" font-size="18" fill="#10b981" text-anchor="middle" font-weight="bold">+</text>
+                    <rect x="154" y="42" width="74" height="44" rx="8" fill="#10b981"/>
+                    <text x="191" y="69" font-size="18" fill="#0f172a" text-anchor="middle" font-weight="900">S</text>
+                    <text x="140" y="103" font-size="10" fill="#6ee7b7" text-anchor="middle" font-weight="bold">CADA 3 SEGUNDOS 💾</text>
+                `},
+                32: { top: 'DEFORMACIÓN PROFESIONAL', art: `
+                    <rect x="50" y="66" width="180" height="10" rx="3" fill="#d97706"/>
+                    <rect x="65" y="76" width="10" height="24" fill="#92400e"/>
+                    <rect x="205" y="76" width="10" height="24" fill="#92400e"/>
+                    <text x="140" y="54" font-size="24" text-anchor="middle">🖐️📏🖐️</text>
+                    <text x="140" y="34" font-size="10" fill="#fde047" text-anchor="middle" font-weight="bold">"ESTA BARRA MIDE 1,12m A PALMOS"</text>
+                `},
+                33: { top: 'NAVEGADOR COLAPSADO', art: `
+                    <rect x="34" y="36" width="212" height="60" rx="8" fill="#1e293b" stroke="#64748b"/>
+                    <rect x="42" y="42" width="196" height="14" rx="3" fill="#ef4444"/>
+                    <text x="140" y="52" font-size="9" fill="#fff" text-anchor="middle" font-weight="bold">47 PESTAÑAS ABIERTAS · RAM 99%</text>
+                    <text x="140" y="78" font-size="11" fill="#e2e8f0" text-anchor="middle">🪜 "Escaleras de madera Pinterest"</text>
+                `},
+                37: { top: 'MODO CONCENTRACIÓN FINGIDA', art: `
+                    <text x="140" y="68" font-size="40" text-anchor="middle">🎧</text>
+                    <text x="140" y="96" font-size="10" fill="#a5b4fc" text-anchor="middle" font-weight="bold">MÚSICA: OFF · ANTI-CHARLAS: ON 🔇</text>
+                `},
+                38: { top: 'TRUCO DEL RENDER NOCTURNO', art: `
+                    <rect x="40" y="34" width="200" height="64" rx="8" fill="#090d16" stroke="#f59e0b"/>
+                    <rect x="95" y="48" width="90" height="44" fill="#1e293b"/>
+                    <rect x="108" y="56" width="18" height="14" fill="#fbbf24"/>
+                    <rect x="154" y="56" width="18" height="14" fill="#fbbf24"/>
+                    <text x="215" y="52" font-size="18" text-anchor="middle">🌙</text>
+                    <text x="140" y="106" font-size="9" fill="#fde047" text-anchor="middle">HORMIGÓN TRISTE + LUCES CÁLIDAS = ✨</text>
+                `},
+                40: { top: 'CLÁSICO DEL CORREO ELECTRÓNICO', art: `
+                    <text x="90" y="72" font-size="36" text-anchor="middle">📨💨</text>
+                    <text x="190" y="64" font-size="12" fill="#f87171" text-anchor="middle" font-weight="bold">"TE ADJUNTO..."</text>
+                    <text x="190" y="82" font-size="11" fill="#94a3b8" text-anchor="middle">(0 archivos adjuntos 📎❌)</text>
+                `},
+                47: { top: 'PREMIO · EL SEÑOR/A DE LOS RENDERS', art: `
+                    <text x="80" y="72" font-size="34" text-anchor="middle">🛫🔥</text>
+                    <text x="185" y="62" font-size="12" fill="#c084fc" text-anchor="middle" font-weight="900">GPU AL 100%</text>
+                    <text x="185" y="80" font-size="10" fill="#e2e8f0" text-anchor="middle">"FALTA POSTPO EN PS"</text>
+                `},
+                52: { top: 'PREMIO · MINIMALISTA EXTREMO', art: `
+                    <rect x="40" y="36" width="200" height="58" rx="8" fill="#09090b" stroke="#52525b"/>
+                    <text x="90" y="72" font-size="30" text-anchor="middle">🕶️🖤</text>
+                    <text x="175" y="62" font-size="10" fill="#e4e4e7" text-anchor="middle" font-weight="bold">100% NEGRO</text>
+                    <text x="175" y="78" font-size="9" fill="#a1a1aa" text-anchor="middle">HORMIGÓN + ACERO</text>
+                `},
+                53: { top: 'PREMIO · DE LOS CONCURSOS', art: `
+                    <text x="75" y="72" font-size="34" text-anchor="middle">☕☕☕</text>
+                    <text x="185" y="62" font-size="12" fill="#fbbf24" text-anchor="middle" font-weight="900">03:45 AM</text>
+                    <text x="185" y="80" font-size="10" fill="#e2e8f0" text-anchor="middle">DIAGRAMAS + CAFEÍNA</text>
+                `},
+                54: { top: 'PREMIO · JEFE/A "UN PAR DE COSITAS"', art: `
+                    <text x="80" y="70" font-size="18" fill="#ef4444" text-anchor="middle" font-weight="900">18:55 ➔ 22:00</text>
+                    <text x="205" y="72" font-size="32" text-anchor="middle">🧛‍♂️💼</text>
+                    <text x="140" y="98" font-size="10" fill="#fca5a5" text-anchor="middle" font-weight="bold">"SOLO ES CAMBIAR UNA TONTERÍA"</text>
+                `},
+                60: { top: 'PREMIO · ARTESANO DE MAQUETAS', art: `
+                    <text x="85" y="72" font-size="34" text-anchor="middle">🔪🩹</text>
+                    <text x="190" y="62" font-size="12" fill="#34d399" text-anchor="middle" font-weight="900">CARTÓN PLUMA</text>
+                    <text x="190" y="80" font-size="10" fill="#e2e8f0" text-anchor="middle">+ LOCTITE EN LOS DEDOS</text>
+                `},
+                62: { top: 'PREMIO · DESAPARECIDO DE LOS VIERNES', art: `
+                    <text x="75" y="72" font-size="34" text-anchor="middle">🪑💨</text>
+                    <text x="185" y="62" font-size="13" fill="#38bdf8" text-anchor="middle" font-weight="900">VIERNES 14:00</text>
+                    <text x="185" y="80" font-size="10" fill="#e2e8f0" text-anchor="middle">MODO AVIÓN ACTIVADO ✈️</text>
+                `},
+                65: { top: 'PREMIO · EXCUSAS INFORMÁTICAS', art: `
+                    <text x="75" y="72" font-size="34" text-anchor="middle">🐌💻</text>
+                    <text x="185" y="62" font-size="11" fill="#fde047" text-anchor="middle" font-weight="900">"VA LENTÍSIMO HOY"</text>
+                    <text x="185" y="80" font-size="10" fill="#94a3b8" text-anchor="middle">(Mirando pisos en Idealista 🏠)</text>
+                `},
+                66: { top: 'PREMIO · AMANTE DEL PAPEL VEGETAL', art: `
+                    <text x="80" y="72" font-size="34" text-anchor="middle">📜✏️</text>
+                    <text x="185" y="62" font-size="12" fill="#f59e0b" text-anchor="middle" font-weight="900">45 ROLLOS / MES</text>
+                    <text x="185" y="80" font-size="10" fill="#e2e8f0" text-anchor="middle">CROQUIS SOBRE CROQUIS</text>
+                `}
+            };
+
+            const fallbackByBlock = {
+                1: {
+                    top: 'DESPACHO DEL JEFE · MODO DIRECCIÓN',
+                    art: `<text x="75" y="72" font-size="34" text-anchor="middle">👔📢</text>
+                          <text x="185" y="62" font-size="12" fill="#fbbf24" text-anchor="middle" font-weight="900">ORDEN DEL JEFE</text>
+                          <text x="185" y="80" font-size="10" fill="#e2e8f0" text-anchor="middle">"¡PARA AYER SI PUEDE SER!"</text>`
+                },
+                2: {
+                    top: 'CHARLA DE MESA EN EL ESTUDIO',
+                    art: `<text x="75" y="72" font-size="34" text-anchor="middle">📐💬</text>
+                          <text x="185" y="62" font-size="12" fill="#38bdf8" text-anchor="middle" font-weight="900">DRAMA DE ESTUDIO</text>
+                          <text x="185" y="80" font-size="10" fill="#e2e8f0" text-anchor="middle">ENTRE PLANOS Y CAFÉS ☕</text>`
+                },
+                3: {
+                    top: 'SUPERVIVENCIA DIARIA EN EL ESTUDIO',
+                    art: `<text x="75" y="72" font-size="34" text-anchor="middle">🖥️😵</text>
+                          <text x="185" y="62" font-size="12" fill="#34d399" text-anchor="middle" font-weight="900">MOMENTO CANÓNICO</text>
+                          <text x="185" y="80" font-size="10" fill="#e2e8f0" text-anchor="middle">100% REALIDAD ARQUITECTÓNICA</text>`
+                },
+                4: {
+                    top: 'GALA DE PREMIOS · ARQUETIPO DE ESTUDIO',
+                    art: `<text x="75" y="72" font-size="34" text-anchor="middle">🏆🎖️</text>
+                          <text x="185" y="62" font-size="12" fill="#c084fc" text-anchor="middle" font-weight="900">PREMIO DE NAVIDAD</text>
+                          <text x="185" y="80" font-size="10" fill="#e2e8f0" text-anchor="middle">¿QUIÉN SE LLEVA EL TROFEO?</text>`
+                }
+            };
+
+            const scene = scenes[id] || fallbackByBlock[block] || fallbackByBlock[1];
+
+            return `
+                <svg viewBox="0 0 280 112" class="w-full h-28 sm:h-32 block" xmlns="http://www.w3.org/2000/svg">
+                    <rect width="280" height="112" fill="#0f172a"/>
+                    <rect x="0" y="0" width="280" height="20" fill="#1e293b"/>
+                    <text x="140" y="13" font-size="8.5" fill="#94a3b8" text-anchor="middle" font-weight="800" letter-spacing="0.8">${scene.top}</text>
+                    ${scene.art}
+                </svg>
+            `;
+        }
+
+        // Estado global de la aplicación
+        const state = {
+            isHost: false,
+            roomCode: '',
+            myId: 'arq_' + Math.random().toString(36).substring(2, 10),
+            myName: '',
+            myStudio: '',
+            myAvatar: AVATARS[0],
+            hostAvatar: AVATARS[1],
+            players: {},
+            phrases: [],
+            phase: 'HOME',
+            currentRound: 0,
+            roundStartTime: 0,
+            votes: {},
+            roundSelections: new Set(),
+            hasSubmittedCurrent: false,
+            timerInterval: null,
+            mqttClient: null,
+            mqttConnected: false,
+            bc: null,
+            joinRetryInterval: null
+        };
+
+        // Utilidades UI
+        function showView(viewId) {
+            const views = ['view-home', 'view-host-lobby', 'view-player-lobby', 'view-game', 'view-player-end', 'view-host-results'];
+            views.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.toggle('hidden', id !== viewId);
+            });
+            const badge = document.getElementById('header-room-badge');
+            if (state.roomCode && viewId !== 'view-home') {
+                badge.classList.remove('hidden');
+                badge.classList.add('flex');
+                document.getElementById('header-room-code').textContent = state.roomCode;
+            } else {
+                badge.classList.add('hidden');
+                badge.classList.remove('flex');
+            }
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                info: 'bg-slate-800 border-indigo-500 text-white',
+                success: 'bg-emerald-950/95 border-emerald-500 text-emerald-200',
+                error: 'bg-rose-950/95 border-rose-500 text-rose-200',
+                warning: 'bg-amber-950/95 border-amber-500 text-amber-200'
+            };
+            const toast = document.createElement('div');
+            toast.className = `px-4 py-3 rounded-2xl border shadow-xl text-xs sm:text-sm font-semibold text-center backdrop-blur-md transition-all duration-300 ${colors[type] || colors.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-10px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function generateRoomCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 4; i++) code += chars.charAt(Math.floor(Math.random() * chars.length));
+            return code;
+        }
+
+        function renderAvatarSelectors() {
+            const playerContainer = document.getElementById('avatar-selector');
+            const hostContainer = document.getElementById('host-avatar-selector');
+            playerContainer.innerHTML = '';
+            hostContainer.innerHTML = '';
+
+            AVATARS.forEach((emoji, idx) => {
+                const btnP = document.createElement('button');
+                btnP.type = 'button';
+                btnP.textContent = emoji;
+                btnP.className = `h-9 rounded-xl text-lg flex items-center justify-center transition cursor-pointer ${idx === 0 ? 'bg-indigo-600 ring-2 ring-indigo-300' : 'hover:bg-slate-800'}`;
+                btnP.onclick = () => {
+                    state.myAvatar = emoji;
+                    Array.from(playerContainer.children).forEach(c => c.className = 'h-9 rounded-xl text-lg flex items-center justify-center transition cursor-pointer hover:bg-slate-800');
+                    btnP.className = 'h-9 rounded-xl text-lg flex items-center justify-center transition cursor-pointer bg-indigo-600 ring-2 ring-indigo-300';
+                };
+                playerContainer.appendChild(btnP);
+
+                const btnH = document.createElement('button');
+                btnH.type = 'button';
+                btnH.textContent = emoji;
+                btnH.className = `h-9 rounded-xl text-lg flex items-center justify-center transition cursor-pointer ${idx === 1 ? 'bg-amber-500 ring-2 ring-amber-200' : 'hover:bg-slate-800'}`;
+                btnH.onclick = () => {
+                    state.hostAvatar = emoji;
+                    Array.from(hostContainer.children).forEach(c => c.className = 'h-9 rounded-xl text-lg flex items-center justify-center transition cursor-pointer hover:bg-slate-800');
+                    btnH.className = 'h-9 rounded-xl text-lg flex items-center justify-center transition cursor-pointer bg-amber-500 ring-2 ring-amber-200';
+                };
+                hostContainer.appendChild(btnH);
+            });
+        }
+
+        // =====================================================================
+        // TRANSPORTE EN TIEMPO REAL SOBRE WEBSOCKET SEGURO (MQTT WSS + LOCAL BC)
+        // =====================================================================
+        function getRoomTopic(suffix) {
+            return `qdq-arq-navidad-2025/${state.roomCode}/${suffix}`;
+        }
+
+        function initRealtimeChannel(roomCode, onConnectedCallback) {
+            state.roomCode = roomCode.toUpperCase().trim();
+
+            if (state.bc) {
+                try { state.bc.close(); } catch (e) {}
+            }
+            if ('BroadcastChannel' in window) {
+                state.bc = new BroadcastChannel(`qdq_arq_${state.roomCode}`);
+                state.bc.onmessage = (ev) => handleIncomingMessage(ev.data);
+            }
+
+            if (state.mqttClient) {
+                try { state.mqttClient.end(true); } catch (e) {}
+            }
+
+            const clientId = `qdq_${state.myId}_${Math.random().toString(16).slice(2, 6)}`;
+            const client = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+                clientId,
+                clean: true,
+                connectTimeout: 8000,
+                reconnectPeriod: 2000,
+                keepalive: 25
+            });
+
+            state.mqttClient = client;
+
+            client.on('connect', () => {
+                state.mqttConnected = true;
+                client.subscribe(getRoomTopic('state'), { qos: 1 });
+                if (state.isHost) {
+                    client.subscribe(getRoomTopic('actions'), { qos: 1 });
+                    const netStatus = document.getElementById('host-network-status');
+                    if (netStatus) {
+                        netStatus.textContent = '🟢 Sala activa y lista para iPhone y Android';
+                        netStatus.className = 'text-[11px] font-semibold text-emerald-400';
+                    }
+                    broadcastRoomState();
+                } else {
+                    const pStatus = document.getElementById('player-connection-status');
+                    if (pStatus) {
+                        pStatus.textContent = '📡 Conectado · Sincronizando con el anfitrión...';
+                        pStatus.className = 'text-xs font-semibold text-indigo-300 pt-1';
+                    }
+                }
+                if (onConnectedCallback) onConnectedCallback();
+            });
+
+            client.on('message', (topic, payloadBuffer) => {
+                try {
+                    const msg = JSON.parse(payloadBuffer.toString());
+                    handleIncomingMessage(msg);
+                } catch (e) {}
+            });
+
+            client.on('reconnect', () => {
+                if (state.isHost) {
+                    const netStatus = document.getElementById('host-network-status');
+                    if (netStatus) {
+                        netStatus.textContent = '🔄 Reconectando señal de sala...';
+                        netStatus.className = 'text-[11px] font-semibold text-amber-300';
+                    }
+                }
+            });
+
+            client.on('error', () => {
+                state.mqttConnected = false;
+                if (!state.isHost) {
+                    const retryBox = document.getElementById('player-retry-box');
+                    if (retryBox) retryBox.classList.remove('hidden');
+                }
+            });
+        }
+
+        function publishToHost(payload) {
+            if (state.bc) {
+                try { state.bc.postMessage(payload); } catch (e) {}
+            }
+            if (state.mqttClient && state.mqttConnected) {
+                state.mqttClient.publish(getRoomTopic('actions'), JSON.stringify(payload), { qos: 1 });
+            }
+        }
+
+        function broadcastRoomState() {
+            if (!state.isHost) return;
+            const remainingMs = state.phase === 'PLAYING'
+                ? Math.max(0, ROUND_DURATION_MS - (Date.now() - state.roundStartTime))
+                : ROUND_DURATION_MS;
+
+            const syncPayload = {
+                type: 'SYNC_STATE',
+                roomCode: state.roomCode,
+                players: state.players,
+                phrases: state.phrases,
+                phase: state.phase,
+                currentRound: state.currentRound,
+                roundStartTime: state.roundStartTime,
+                remainingMs: remainingMs,
+                ts: Date.now()
+            };
+
+            if (state.bc) {
+                try { state.bc.postMessage(syncPayload); } catch (e) {}
+            }
+            if (state.mqttClient && state.mqttConnected) {
+                state.mqttClient.publish(getRoomTopic('state'), JSON.stringify(syncPayload), { qos: 1, retain: true });
+            }
+        }
+
+        function handleIncomingMessage(msg) {
+            if (!msg || !msg.type) return;
+
+            if (state.isHost) {
+                if (msg.type === 'JOIN_REQUEST') {
+                    const isNew = !state.players[msg.playerId];
+                    state.players[msg.playerId] = {
+                        id: msg.playerId,
+                        name: msg.name,
+                        studio: msg.studio,
+                        avatar: msg.avatar,
+                        isHost: false,
+                        hasVotedCurrent: state.players[msg.playerId]?.hasVotedCurrent || false
+                    };
+                    if (isNew) {
+                        showToast(`${msg.avatar} ${msg.name} (${msg.studio}) se unió`, 'success');
+                    }
+                    renderHostLobby();
+                    broadcastRoomState();
+                } else if (msg.type === 'SUBMIT_VOTE') {
+                    registerVoteOnHost(msg.roundIndex, msg.voterId, msg.selectedIds);
+                }
+                return;
+            }
+
+            // Lógica del Jugador al recibir SYNC_STATE del Anfitrión
+            if (msg.type === 'SYNC_STATE') {
+                const prevPhase = state.phase;
+                const prevRound = state.currentRound;
+
+                state.players = msg.players || {};
+                state.phrases = msg.phrases || [];
+                state.phase = msg.phase;
+                state.currentRound = msg.currentRound;
+
+                if (typeof msg.remainingMs === 'number') {
+                    state.roundStartTime = Date.now() - (ROUND_DURATION_MS - msg.remainingMs);
+                } else {
+                    state.roundStartTime = msg.roundStartTime;
+                }
+
+                if (state.players[state.myId]) {
+                    if (state.joinRetryInterval) {
+                        clearInterval(state.joinRetryInterval);
+                        state.joinRetryInterval = null;
+                    }
+                    const pStatus = document.getElementById('player-connection-status');
+                    if (pStatus) {
+                        pStatus.textContent = '✅ Confirmado en la lista del anfitrión';
+                        pStatus.className = 'text-xs font-semibold text-emerald-400 pt-1';
+                    }
+                    const retryBox = document.getElementById('player-retry-box');
+                    if (retryBox) retryBox.classList.add('hidden');
+                }
+
+                if (state.phase === 'LOBBY') {
+                    renderPlayerLobby();
+                    showView('view-player-lobby');
+                } else if (state.phase === 'PLAYING') {
+                    if (prevPhase !== 'PLAYING' || prevRound !== state.currentRound) {
+                        startRoundUI();
+                    }
+                    showView('view-game');
+                } else if (state.phase === 'ENDED') {
+                    if (state.timerInterval) clearInterval(state.timerInterval);
+                    showView('view-player-end');
+                }
+            }
+        }
+
+        // =====================================================================
+        // FLUJO DE ANFITRIÓN
+        // =====================================================================
+        document.getElementById('btn-create-room').addEventListener('click', () => {
+            const hostName = document.getElementById('input-host-name').value.trim();
+            const hostStudio = document.getElementById('input-host-studio').value.trim();
+            if (!hostName) return showToast('Escribe tu nombre como anfitrión', 'error');
+            if (!hostStudio) return showToast('Indica el estudio de arquitectura al que perteneces', 'error');
+
+            state.isHost = true;
+            state.myName = hostName;
+            state.myStudio = hostStudio;
+            state.myAvatar = state.hostAvatar;
+            state.roomCode = generateRoomCode();
+            state.phase = 'LOBBY';
+            state.players = {
+                [state.myId]: {
+                    id: state.myId,
+                    name: hostName,
+                    studio: hostStudio,
+                    avatar: state.myAvatar,
+                    isHost: true,
+                    hasVotedCurrent: false
+                }
+            };
+
+            document.getElementById('host-room-code-display').textContent = state.roomCode;
+            generateQRCode();
+            renderHostLobby();
+            updateBlockSelectionSummary();
+            showView('view-host-lobby');
+
+            initRealtimeChannel(state.roomCode, () => {
+                broadcastRoomState();
+            });
+        });
+
+        document.getElementById('btn-host-reconnect').addEventListener('click', () => {
+            if (!state.isHost || !state.roomCode) return;
+            showToast('Refrescando señal de la sala...', 'info');
+            initRealtimeChannel(state.roomCode, () => {
+                broadcastRoomState();
+            });
+        });
+
+        function generateQRCode() {
+            const qrContainer = document.getElementById('qrcode-container');
+            qrContainer.innerHTML = '';
+            const joinUrl = `${window.location.origin}${window.location.pathname}?room=${state.roomCode}`;
+            new QRCode(qrContainer, {
+                text: joinUrl,
+                width: 112,
+                height: 112,
+                colorDark: '#0f172a',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.M
+            });
+        }
+
+        document.getElementById('btn-copy-link').addEventListener('click', () => {
+            const joinUrl = `${window.location.origin}${window.location.pathname}?room=${state.roomCode}`;
+            const tempInput = document.createElement('input');
+            tempInput.value = joinUrl;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast('Enlace de invitación copiado al portapapeles', 'success');
+        });
+
+        function renderHostLobby() {
+            const list = document.getElementById('host-players-list');
+            const playersArr = Object.values(state.players);
+            document.getElementById('host-player-count').textContent = playersArr.length;
+
+            list.innerHTML = playersArr.map(p => `
+                <div class="flex items-center justify-between bg-slate-900/80 border border-slate-800 px-3.5 py-2.5 rounded-2xl">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="text-2xl shrink-0">${p.avatar}</span>
+                        <div class="min-w-0">
+                            <p class="text-sm font-bold text-white truncate">${escapeHtml(p.name)} ${p.isHost ? '<span class="text-[10px] bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded ml-1">Anfitrión</span>' : ''}</p>
+                            <p class="text-[11px] text-amber-300/90 font-medium truncate">🏛️ ${escapeHtml(p.studio)}</p>
+                        </div>
+                    </div>
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+                </div>
+            `).join('');
+        }
+
+        function getSelectedBlocks() {
+            return Array.from(document.querySelectorAll('.block-filter:checked')).map(cb => Number(cb.value));
+        }
+
+        function updateBlockSelectionSummary() {
+            const activeBlocks = getSelectedBlocks();
+            const count = MASTER_PHRASES.filter(p => activeBlocks.includes(p.block)).length;
+            document.getElementById('active-phrases-badge').textContent = `${count} frases`;
+        }
+
+        document.querySelectorAll('.block-filter').forEach(cb => {
+            cb.addEventListener('change', updateBlockSelectionSummary);
+        });
+
+        document.getElementById('btn-start-game').addEventListener('click', () => {
+            const playersCount = Object.keys(state.players).length;
+            if (playersCount < 2) {
+                return showToast('Se necesitan al menos 2 participantes en la sala para empezar', 'warning');
+            }
+
+            const activeBlocks = getSelectedBlocks();
+            if (activeBlocks.length === 0) {
+                return showToast('Selecciona al menos un bloque temático', 'error');
+            }
+
+            const lengthVal = document.getElementById('select-game-length').value;
+            let pool = MASTER_PHRASES.filter(p => activeBlocks.includes(p.block));
+
+            if (lengthVal !== 'ALL') {
+                const targetCount = Math.min(Number(lengthVal), pool.length);
+                const byBlock = {};
+                activeBlocks.forEach(b => {
+                    byBlock[b] = pool.filter(p => p.block === b).sort(() => Math.random() - 0.5);
+                });
+                const picked = [];
+                let idx = 0;
+                while (picked.length < targetCount) {
+                    const b = activeBlocks[idx % activeBlocks.length];
+                    if (byBlock[b] && byBlock[b].length > 0) {
+                        picked.push(byBlock[b].pop());
+                    }
+                    idx++;
+                    if (idx > 500) break;
+                }
+                picked.sort((a, b) => a.block - b.block || a.id - b.id);
+                state.phrases = picked;
+            } else {
+                state.phrases = pool;
+            }
+
+            state.votes = {};
+            state.currentRound = 0;
+            state.phase = 'PLAYING';
+            state.roundStartTime = Date.now();
+            Object.values(state.players).forEach(p => { p.hasVotedCurrent = false; });
+
+            broadcastRoomState();
+            startRoundUI();
+            showView('view-game');
+        });
+
+        // =====================================================================
+        // FLUJO DE JUGADOR (MÓVIL)
+        // =====================================================================
+        function sendJoinRequest() {
+            publishToHost({
+                type: 'JOIN_REQUEST',
+                playerId: state.myId,
+                name: state.myName,
+                studio: state.myStudio,
+                avatar: state.myAvatar
+            });
+        }
+
+        document.getElementById('btn-join-room').addEventListener('click', () => {
+            const code = document.getElementById('input-room-code').value.trim().toUpperCase();
+            const name = document.getElementById('input-player-name').value.trim();
+            const studio = document.getElementById('input-player-studio').value.trim();
+
+            if (code.length < 4) return showToast('Introduce un código de sala válido', 'error');
+            if (!name) return showToast('Introduce tu nombre', 'error');
+            if (!studio) return showToast('Escribe el estudio de arquitectura al que perteneces', 'error');
+
+            state.isHost = false;
+            state.roomCode = code;
+            state.myName = name;
+            state.myStudio = studio;
+            state.phase = 'LOBBY';
+
+            document.getElementById('player-lobby-avatar').textContent = state.myAvatar;
+            document.getElementById('player-lobby-name').textContent = state.myName;
+            document.getElementById('player-lobby-studio').textContent = `🏛️ ${state.myStudio}`;
+            showView('view-player-lobby');
+
+            initRealtimeChannel(code, () => {
+                sendJoinRequest();
+            });
+
+            if (state.joinRetryInterval) clearInterval(state.joinRetryInterval);
+            state.joinRetryInterval = setInterval(() => {
+                if (!state.isHost && state.phase === 'LOBBY' && !state.players[state.myId]) {
+                    sendJoinRequest();
+                }
+            }, 2200);
+        });
+
+        document.getElementById('btn-retry-connect').addEventListener('click', () => {
+            if (state.isHost || !state.roomCode) return;
+            showToast('Reintentando conexión con la sala...', 'info');
+            initRealtimeChannel(state.roomCode, () => {
+                sendJoinRequest();
+            });
+        });
+
+        function renderPlayerLobby() {
+            const list = document.getElementById('player-lobby-list');
+            const playersArr = Object.values(state.players);
+            document.getElementById('player-lobby-count').textContent = playersArr.length;
+
+            list.innerHTML = playersArr.map(p => `
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-xs font-semibold text-white">
+                    <span>${p.avatar}</span>
+                    <span>${escapeHtml(p.name)}</span>
+                    <span class="text-[10px] text-amber-300">(${escapeHtml(p.studio)})</span>
+                </span>
+            `).join('');
+        }
+
+        // =====================================================================
+        // MECÁNICA SINCRONIZADA DE 20 SEGUNDOS POR PREGUNTA
+        // =====================================================================
+        function startRoundUI() {
+            state.roundSelections.clear();
+            state.hasSubmittedCurrent = false;
+
+            const currentPhraseObj = state.phrases[state.currentRound];
+            const blockInfo = BLOCK_META[currentPhraseObj.block] || BLOCK_META[1];
+
+            document.getElementById('game-round-current').textContent = state.currentRound + 1;
+            document.getElementById('game-round-total').textContent = state.phrases.length;
+
+            const badge = document.getElementById('game-block-badge');
+            badge.textContent = blockInfo.title;
+            badge.className = `inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${blockInfo.badgeClass}`;
+
+            document.getElementById('game-phrase-illustration').innerHTML = getComicIllustrationForPhrase(currentPhraseObj);
+            document.getElementById('game-phrase-text').textContent = currentPhraseObj.text;
+            document.getElementById('game-phrase-subtitle').textContent = blockInfo.subtitle;
+
+            document.getElementById('game-voting-area').classList.remove('hidden');
+            document.getElementById('game-waiting-area').classList.add('hidden');
+            document.getElementById('btn-submit-vote').disabled = true;
+
+            renderGamePlayersGrid();
+            startRoundTimer();
+        }
+
+        function renderGamePlayersGrid() {
+            const grid = document.getElementById('game-players-grid');
+            const playersArr = Object.values(state.players);
+
+            grid.innerHTML = playersArr.map(p => `
+                <button type="button" data-player-id="${p.id}"
+                    class="player-chip flex flex-col items-center justify-center p-3.5 rounded-2xl bg-slate-900/85 border border-slate-700/80 text-center cursor-pointer">
+                    <span class="text-3xl mb-1">${p.avatar}</span>
+                    <span class="text-sm font-bold text-white leading-tight line-clamp-1">${escapeHtml(p.name)}</span>
+                    <span class="text-[11px] font-medium text-amber-300/90 mt-0.5 line-clamp-1">${escapeHtml(p.studio)}</span>
+                </button>
+            `).join('');
+
+            grid.querySelectorAll('.player-chip').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (state.hasSubmittedCurrent) return;
+                    const pid = btn.getAttribute('data-player-id');
+                    if (state.roundSelections.has(pid)) {
+                        state.roundSelections.delete(pid);
+                        btn.classList.remove('selected');
+                    } else {
+                        state.roundSelections.add(pid);
+                        btn.classList.add('selected');
+                    }
+                    document.getElementById('btn-submit-vote').disabled = state.roundSelections.size === 0;
+                });
+            });
+        }
+
+        document.getElementById('btn-submit-vote').addEventListener('click', () => {
+            if (state.hasSubmittedCurrent || state.roundSelections.size === 0) return;
+
+            state.hasSubmittedCurrent = true;
+            const selectedIds = Array.from(state.roundSelections);
+
+            if (state.isHost) {
+                registerVoteOnHost(state.currentRound, state.myId, selectedIds);
+            } else {
+                publishToHost({
+                    type: 'SUBMIT_VOTE',
+                    roundIndex: state.currentRound,
+                    voterId: state.myId,
+                    selectedIds
+                });
+            }
+
+            // Pantalla de espera obligatoria hasta agotar los 20 segundos
+            document.getElementById('game-voting-area').classList.add('hidden');
+            document.getElementById('game-waiting-area').classList.remove('hidden');
+
+            const selContainer = document.getElementById('waiting-my-selection');
+            selContainer.innerHTML = selectedIds.map(id => {
+                const p = state.players[id];
+                if (!p) return '';
+                return `<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-indigo-500/25 border border-indigo-400/40 text-xs font-bold text-white">
+                    ${p.avatar} ${escapeHtml(p.name)} <span class="text-amber-300 font-normal">(${escapeHtml(p.studio)})</span>
+                </span>`;
+            }).join('');
+        });
+
+        function registerVoteOnHost(roundIndex, voterId, selectedIds) {
+            if (!state.votes[roundIndex]) state.votes[roundIndex] = {};
+            state.votes[roundIndex][voterId] = selectedIds;
+            if (state.players[voterId]) {
+                state.players[voterId].hasVotedCurrent = true;
+            }
+        }
+
+        function startRoundTimer() {
+            if (state.timerInterval) clearInterval(state.timerInterval);
+
+            const timerBar = document.getElementById('game-timer-bar');
+            const timerText = document.getElementById('game-timer-seconds');
+            const waitingText = document.getElementById('waiting-seconds-left');
+            const wrapper = document.getElementById('timer-text-wrapper');
+
+            state.timerInterval = setInterval(() => {
+                const elapsed = Date.now() - state.roundStartTime;
+                const remainingMs = Math.max(0, ROUND_DURATION_MS - elapsed);
+                const remainingSec = Math.ceil(remainingMs / 1000);
+                const pct = (remainingMs / ROUND_DURATION_MS) * 100;
+
+                timerBar.style.width = `${pct}%`;
+                timerText.textContent = remainingSec;
+                if (waitingText) waitingText.textContent = remainingSec;
+
+                if (remainingSec <= 5) {
+                    wrapper.classList.add('text-rose-400');
+                    timerBar.className = 'h-full bg-gradient-to-r from-rose-500 to-amber-500 transition-all duration-100 ease-linear';
+                } else {
+                    wrapper.classList.remove('text-rose-400');
+                    timerBar.className = 'h-full bg-gradient-to-r from-emerald-400 via-indigo-500 to-purple-500 transition-all duration-100 ease-linear';
+                }
+
+                if (remainingMs <= 0) {
+                    clearInterval(state.timerInterval);
+                    if (state.isHost) {
+                        advanceHostRound();
+                    }
+                }
+            }, 100);
+        }
+
+        function advanceHostRound() {
+            if (!state.isHost) return;
+
+            if (state.currentRound + 1 < state.phrases.length) {
+                state.currentRound += 1;
+                state.roundStartTime = Date.now();
+                Object.values(state.players).forEach(p => { p.hasVotedCurrent = false; });
+
+                broadcastRoomState();
+                startRoundUI();
+            } else {
+                state.phase = 'ENDED';
+                broadcastRoomState();
+                renderHostResults();
+                showView('view-host-results');
+            }
+        }
+
+        // =====================================================================
+        // RESULTADOS EXCLUSIVOS DEL ANFITRIÓN
+        // =====================================================================
+        function renderHostResults() {
+            const summaryContainer = document.getElementById('results-summary-cards');
+            const breakdownContainer = document.getElementById('results-breakdown-list');
+
+            const playerTotals = {};
+            const studioTotals = {};
+
+            Object.values(state.players).forEach(p => {
+                playerTotals[p.id] = 0;
+                if (p.studio) studioTotals[p.studio] = 0;
+            });
+
+            Object.values(state.votes).forEach(roundVotes => {
+                Object.values(roundVotes).forEach(selectedList => {
+                    selectedList.forEach(targetId => {
+                        if (playerTotals[targetId] !== undefined) {
+                            playerTotals[targetId] += 1;
+                            const targetPlayer = state.players[targetId];
+                            if (targetPlayer && targetPlayer.studio) {
+                                studioTotals[targetPlayer.studio] = (studioTotals[targetPlayer.studio] || 0) + 1;
+                            }
+                        }
+                    });
+                });
+            });
+
+            let topPlayerId = null;
+            let topPlayerVotes = -1;
+            Object.entries(playerTotals).forEach(([pid, count]) => {
+                if (count > topPlayerVotes) {
+                    topPlayerVotes = count;
+                    topPlayerId = pid;
+                }
+            });
+
+            let topStudioName = 'Ninguno';
+            let topStudioVotes = -1;
+            Object.entries(studioTotals).forEach(([studio, count]) => {
+                if (count > topStudioVotes) {
+                    topStudioVotes = count;
+                    topStudioName = studio;
+                }
+            });
+
+            const topPlayer = state.players[topPlayerId];
+
+            summaryContainer.innerHTML = `
+                <div class="glass-card rounded-3xl p-5 border border-amber-400/30 flex items-center gap-4">
+                    <div class="w-14 h-14 rounded-2xl bg-amber-500/20 flex items-center justify-center text-3xl shrink-0">
+                        ${topPlayer ? topPlayer.avatar : '👑'}
+                    </div>
+                    <div>
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">Protagonista de la Noche</span>
+                        <h3 class="text-xl font-extrabold text-white">${topPlayer ? escapeHtml(topPlayer.name) : 'Sin votos'}</h3>
+                        <p class="text-xs text-slate-300">
+                            ${topPlayer ? `🏛️ ${escapeHtml(topPlayer.studio)} · ` : ''}<span class="font-bold text-amber-300">${Math.max(0, topPlayerVotes)} menciones</span>
+                        </p>
+                    </div>
+                </div>
+
+                <div class="glass-card rounded-3xl p-5 border border-indigo-400/30 flex items-center gap-4">
+                    <div class="w-14 h-14 rounded-2xl bg-indigo-500/20 flex items-center justify-center text-3xl shrink-0">
+                        🏛️
+                    </div>
+                    <div>
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-300">Estudio Más Señalado</span>
+                        <h3 class="text-xl font-extrabold text-white">${escapeHtml(topStudioName)}</h3>
+                        <p class="text-xs text-slate-300">
+                            Acumula <span class="font-bold text-indigo-300">${Math.max(0, topStudioVotes)} votos</span> en toda la cena
+                        </p>
+                    </div>
+                </div>
+            `;
+
+            breakdownContainer.innerHTML = state.phrases.map((phraseObj, idx) => {
+                const blockInfo = BLOCK_META[phraseObj.block] || BLOCK_META[1];
+                const roundVotes = state.votes[idx] || {};
+                const counts = {};
+                const votersByTarget = {};
+                let totalMentions = 0;
+
+                Object.entries(roundVotes).forEach(([voterId, selectedList]) => {
+                    const voter = state.players[voterId];
+                    selectedList.forEach(targetId => {
+                        counts[targetId] = (counts[targetId] || 0) + 1;
+                        totalMentions++;
+                        if (!votersByTarget[targetId]) votersByTarget[targetId] = [];
+                        if (voter) votersByTarget[targetId].push(voter.name);
+                    });
+                });
+
+                const sortedTargets = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+
+                const barsHtml = sortedTargets.length === 0
+                    ? `<p class="text-xs text-slate-400 italic">Nadie votó en esta ronda.</p>`
+                    : sortedTargets.map(([targetId, count], rankIdx) => {
+                        const target = state.players[targetId];
+                        if (!target) return '';
+                        const pct = totalMentions > 0 ? Math.round((count / totalMentions) * 100) : 0;
+                        const isWinner = rankIdx === 0;
+                        const votersNames = (votersByTarget[targetId] || []).join(', ');
+
+                        return `
+                            <div class="space-y-1">
+                                <div class="flex items-center justify-between text-xs sm:text-sm">
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-lg">${target.avatar}</span>
+                                        <span class="font-bold text-white">${escapeHtml(target.name)}</span>
+                                        <span class="text-xs text-amber-300/90">(${escapeHtml(target.studio)})</span>
+                                        ${isWinner ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold">🏆 Ganador/a</span>' : ''}
+                                    </div>
+                                    <span class="font-mono font-bold text-indigo-300">${count} voto${count !== 1 ? 's' : ''} (${pct}%)</span>
+                                </div>
+                                <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                                    <div class="h-full rounded-full ${isWinner ? 'bg-gradient-to-r from-amber-400 to-orange-500' : 'bg-indigo-500'}" style="width: ${pct}%;"></div>
+                                </div>
+                                <p class="text-[11px] text-slate-400">Señalado por: ${escapeHtml(votersNames)}</p>
+                            </div>
+                        `;
+                    }).join('');
+
+                return `
+                    <div class="glass-card rounded-3xl p-5 sm:p-6 space-y-4">
+                        <div class="space-y-1.5">
+                            <div class="flex items-center justify-between gap-2 flex-wrap">
+                                <span class="text-xs font-bold text-slate-400">Pregunta #${idx + 1}</span>
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${blockInfo.badgeClass}">
+                                    ${blockInfo.title}
+                                </span>
+                            </div>
+                            <h4 class="text-base sm:text-lg font-extrabold text-white leading-snug">${escapeHtml(phraseObj.text)}</h4>
+                        </div>
+                        <div class="space-y-3 pt-1">
+                            ${barsHtml}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // =====================================================================
+        // REINICIO Y PARÁMETROS URL (?room=XXXX)
+        // =====================================================================
+        document.getElementById('btn-player-home').addEventListener('click', () => {
+            if (state.joinRetryInterval) clearInterval(state.joinRetryInterval);
+            if (state.timerInterval) clearInterval(state.timerInterval);
+            state.roomCode = '';
+            state.phase = 'HOME';
+            showView('view-home');
+        });
+
         document.getElementById('btn-play-again').addEventListener('click', () => {
             if (!state.isHost) return;
             state.phase = 'LOBBY';
@@ -494,20 +1670,30 @@
             showView('view-host-lobby');
         });
 
-        document.getElementById('btn-download-html').addEventListener('click', () => {
-            const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
-            const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'index.html';
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            showToast('Archivo index.html descargado', 'success');
-        });
-
         // Verificar si el enlace incluye ?room=CODIGO
         const urlParams = new URLSearchParams(window.location.search);
-// ... existing code ... -->
+        const prefilledRoom = urlParams.get('room');
+        if (prefilledRoom) {
+            document.getElementById('input-room-code').value = prefilledRoom.toUpperCase().slice(0, 6);
+        }
+
+        // Reconexión automática en móviles (iPhone Safari / Android Chrome) al volver a primer plano
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && state.roomCode) {
+                if (state.mqttClient && !state.mqttClient.connected) {
+                    state.mqttClient.reconnect();
+                }
+                if (state.isHost) {
+                    broadcastRoomState();
+                } else if (state.phase === 'LOBBY') {
+                    sendJoinRequest();
+                }
+            }
+        });
+
+        // Inicializar avatares al cargar
+        renderAvatarSelectors();
+    })();
+    </script>
+</body>
+</html>
