@@ -14,7 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@700;800&display=swap" rel="stylesheet">
     
     <!-- PeerJS para conexión P2P sin servidores propios (WebRTC) -->
-    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
     
     <!-- QRCodeJS para generar código QR instantáneo de la sala -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -305,12 +305,12 @@
             <div class="glass-card rounded-2xl p-6 text-center space-y-3">
                 <div id="player-lobby-avatar" class="w-20 h-20 mx-auto rounded-2xl bg-brand-surface border border-white/15 flex items-center justify-center text-4xl shadow-inner animate-pulse-slow">
                     😎
-                </div>
-                <div class="space-y-1">
-                    <span class="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-400 text-xs font-bold">¡Conectado a la sala!</span>
-                    <h2 id="player-lobby-name" class="font-display text-2xl font-bold pt-1">Jugador</h2>
-                    <p id="player-lobby-studio" class="text-xs font-semibold uppercase tracking-wider text-brand-cyan"></p>
-                    <p id="player-connection-status" class="text-xs text-amber-300 font-semibold pt-1">🔄 Sincronizando con el anfitrión...</p>
+                    <span id="player-connection-status" class="text-xs text-amber-300 font-semibold pt-1">🔄 Conectando con el anfitrión...</span>
+                    <div id="player-retry-box" class="hidden pt-2">
+                        <button id="btn-retry-connect" type="button" class="px-3.5 py-1.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-200 text-xs font-bold cursor-pointer">
+                            🔄 Reintentar conexión P2P
+                        </button>
+                    </div>
                     <p class="text-sm text-gray-400 pt-1">Esperando a que el anfitrión inicie la partida...</p>
                 </div>
             </div>
@@ -527,31 +527,29 @@
         { id: 58, block: 4, text: '🏆 El/La Ingeniero/a Frustrado/a', note: 'Le encanta calcular vigas y predimensionar pilares a ojo aunque nadie se lo haya pedido.' },
         { id: 59, block: 4, text: '🏆 El/La Rey/Reina del InDesign', note: 'Maqueta los dossiers tan bonitos que hasta el proyecto más mediocre parece candidato al Premio Pritzker.' },
         { id: 60, block: 4, text: '🏆 El/La Artesano/a de las Maquetas', note: 'Siempre tiene los dedos llenos de pegamento rápido y cortes de cúter en el pulgar.' },
-        { id: 61, block: 4, text: '🏆 El/La Optimista Crónico/a', note: 'A las 17:00 dice "esto en un ratito lo tenemos", y a las 23:00 sigue dibujando carpinterías.' },
-        { id: 62, block: 4, text: '🏆 El/La Desaparecido/a de los Viernes', note: 'A partir de las 14:00 del viernes su silla está vacía y su correo en modo avión.' },
-        { id: 63, block: 4, text: '🏆 El/La Crítico/a de Arquitectura', note: 'No ha construido ni un garaje, pero te hace una reseña destructiva de la última obra de Herzog & de Meuron mientras come un táper.' },
-        { id: 64, block: 4, text: '🏆 El/La Saboteador/a de Plotters', note: 'Cada vez que toca el botón de imprimir, la máquina pide cambio de cabezales, tinta o papel.' },
-        { id: 65, block: 4, text: '🏆 El/La de las Excusas Informáticas', note: '"Es que el ordenador va lentísimo hoy" (lleva una hora mirando pisos en Idealista).' },
-        { id: 66, block: 4, text: '🏆 El/La Amante del Papel Vegetal', note: 'Gasta más croquis al día que un estudio entero en un mes.' }
-    ];
-
-    const AVATARS = [
-        '😎', '🤠', '🥳', '😈', '👻', '🤖', '🦊', '🐸',
-        '🦄', '🐼', '🐯', '🐙', '🍕', '🚀', '👑', '🔥'
-    ];
-
-    // Servidores STUN públicos para máxima compatibilidad con iPhone (Safari iOS 4G/5G y Wi-Fi)
+    // Servidores STUN/TURN públicos para máxima compatibilidad en GitHub Pages entre móviles (4G/5G y Wi-Fi)
     const PEER_CONFIG = {
         debug: 0,
+        pingInterval: 5000,
         config: {
             iceServers: [
                 { urls: 'stun:stun.l.google.com:19302' },
                 { urls: 'stun:stun1.l.google.com:19302' },
                 { urls: 'stun:stun2.l.google.com:19302' },
-                { urls: 'stun:stun3.l.google.com:19302' },
-                { urls: 'stun:stun4.l.google.com:19302' }
+                { urls: 'stun:global.stun.twilio.com:3478' },
+                {
+                    urls: 'turn:openrelay.metered.ca:80',
+                    username: 'openrelayproject',
+                    credential: 'openrelayproject'
+                },
+                {
+                    urls: 'turn:openrelay.metered.ca:443',
+                    username: 'openrelayproject',
+                    credential: 'openrelayproject'
+                }
             ],
-            iceCandidatePoolSize: 10
+            iceCandidatePoolSize: 10,
+            sdpSemantics: 'unified-plan'
         }
     };
 
@@ -576,6 +574,7 @@
         hostConn: null,  // DataConnection hacia el Host (en Player)
         bc: null,        // BroadcastChannel para pestañas locales
         joinRetryTimer: null,
+        hostHeartbeatTimer: null,
         confirmedByHost: false,
 
         // Estado de la Sala (Sincronizado desde Host)
@@ -584,6 +583,7 @@
         phrases: [],   // Frases seleccionadas para la partida
         currentRound: 0,
         roundStartTime: 0,
+        localRoundAnchor: 0,
 
         // Votaciones (Almacenadas en Host)
         // votes[roundIndex] = { [voterId]: [targetId1, targetId2...] }
@@ -718,15 +718,18 @@
         if (!canUseExternalWebSockets()) return;
 
         try {
+            if (state.peer && !state.peer.destroyed) {
+                try { state.peer.destroy(); } catch (e) {}
+            }
             const peerId = 'qdq-host-' + roomCode;
             state.peer = new Peer(peerId, PEER_CONFIG);
             state.peer.on('open', () => {
                 state.p2pAvailable = true;
+                showToast('Sala visible en Internet para móviles', 'success');
             });
             state.peer.on('connection', (conn) => {
                 state.connections[conn.peer] = conn;
                 conn.on('open', () => {
-                    // Enviar estado inmediatamente al abrir (fundamental para Safari iOS)
                     syncRoomStateToPlayers();
                 });
                 conn.on('data', (data) => handleIncomingMessage(data, conn));
@@ -742,8 +745,34 @@
                     try { state.peer.reconnect(); } catch (e) {}
                 }
             });
-            state.peer.on('error', () => {});
+            state.peer.on('error', (err) => {
+                if (err && err.type === 'unavailable-id') {
+                    showToast('Ese código de sala estaba ocupado, recarga para crear otro', 'error');
+                }
+            });
+
+            // Latido continuo cada 1.5s para que ningún móvil pierda cambios de estado o ronda
+            clearInterval(state.hostHeartbeatTimer);
+            state.hostHeartbeatTimer = setInterval(() => {
+                if (state.role === 'HOST') {
+                    syncRoomStateToPlayers();
+                } else {
+                    clearInterval(state.hostHeartbeatTimer);
+                }
+            }, 1500);
         } catch (e) {}
+    }
+
+    function updatePlayerStatusUI(text, colorClass, showRetry = false) {
+        const statusEl = $('player-connection-status');
+        const retryBox = $('player-retry-box');
+        if (statusEl) {
+            statusEl.textContent = text;
+            statusEl.className = `text-xs font-semibold pt-1 ${colorClass}`;
+        }
+        if (retryBox) {
+            retryBox.classList.toggle('hidden', !showRetry);
+        }
     }
 
     function connectPlayerToHost(roomCode, playerObj) {
@@ -754,21 +783,29 @@
             if (state.hostConn) {
                 try { state.hostConn.close(); } catch (e) {}
             }
+            updatePlayerStatusUI('📡 Estableciendo túnel P2P con el anfitrión...', 'text-amber-300', false);
             const conn = state.peer.connect('qdq-host-' + roomCode, {
-                reliable: true,
-                serialization: 'json'
+                reliable: true
             });
             state.hostConn = conn;
 
             conn.on('open', () => {
                 state.p2pAvailable = true;
+                updatePlayerStatusUI('📨 Enviando tus datos al anfitrión...', 'text-amber-300', false);
                 try { conn.send(joinPayload); } catch (e) {}
             });
             conn.on('data', (data) => handleIncomingMessage(data, conn));
             conn.on('close', () => {
                 state.p2pAvailable = false;
+                state.confirmedByHost = false;
+                updatePlayerStatusUI('⚠️ Conexión interrumpida. Reconectando...', 'text-rose-400', true);
             });
-        } catch (e) {}
+            conn.on('error', () => {
+                updatePlayerStatusUI('⚠️ Error de red P2P. Reintentando...', 'text-rose-400', true);
+            });
+        } catch (e) {
+            updatePlayerStatusUI('⚠️ No se pudo abrir el canal P2P', 'text-rose-400', true);
+        }
     }
 
     function initPlayerNetwork(roomCode, playerObj) {
@@ -780,9 +817,16 @@
             }, 150);
         }
 
-        if (!canUseExternalWebSockets()) return;
+        if (!canUseExternalWebSockets()) {
+            updatePlayerStatusUI('⚠️ Modo local sin conexión externa', 'text-rose-400', false);
+            return;
+        }
 
         try {
+            if (state.peer && !state.peer.destroyed) {
+                try { state.peer.destroy(); } catch (e) {}
+            }
+            updatePlayerStatusUI('🔄 Conectando al servidor de señalización...', 'text-amber-300', false);
             state.peer = new Peer(PEER_CONFIG);
             state.peer.on('open', () => {
                 connectPlayerToHost(roomCode, playerObj);
@@ -792,9 +836,15 @@
                     try { state.peer.reconnect(); } catch (e) {}
                 }
             });
-            state.peer.on('error', () => {});
+            state.peer.on('error', (err) => {
+                if (err && err.type === 'peer-unavailable') {
+                    updatePlayerStatusUI(`❌ No se encuentra la sala "${roomCode}". Revisa el código.`, 'text-rose-400', true);
+                } else {
+                    updatePlayerStatusUI('⚠️ Reintentando enlace con el anfitrión...', 'text-amber-300', true);
+                }
+            });
 
-            // Reintento automático cada 2.5s mientras el anfitrión no confirme recepción (evita cortes en iPhone Safari)
+            // Reintento automático cada 2.5s si el canal no está abierto o no ha recibido SYNC_STATE
             clearInterval(state.joinRetryTimer);
             state.joinRetryTimer = setInterval(() => {
                 if (state.role !== 'PLAYER') {
@@ -805,8 +855,10 @@
                     try { state.bc.postMessage(joinPayload); } catch (e) {}
                 }
                 if (state.hostConn && state.hostConn.open) {
-                    try { state.hostConn.send(joinPayload); } catch (e) {}
-                } else if (state.peer && state.peer.open && !state.confirmedByHost) {
+                    if (!state.confirmedByHost) {
+                        try { state.hostConn.send(joinPayload); } catch (e) {}
+                    }
+                } else if (state.peer && state.peer.open) {
                     connectPlayerToHost(roomCode, playerObj);
                 }
             }, 2500);
@@ -815,21 +867,28 @@
 
     function syncRoomStateToPlayers() {
         if (state.role !== 'HOST') return;
+        const remainingMs = state.phase === 'PLAYING'
+            ? Math.max(0, ROUND_DURATION_MS - (Date.now() - state.roundStartTime))
+            : ROUND_DURATION_MS;
+
         const payload = {
             type: 'SYNC_STATE',
             players: state.players,
             phrases: state.phrases,
             phase: state.phase,
             currentRound: state.currentRound,
-            roundStartTime: state.roundStartTime
+            roundStartTime: state.roundStartTime,
+            remainingMs: remainingMs
         };
 
         if (state.bc) {
             try { state.bc.postMessage(payload); } catch (e) {}
         }
-        Object.values(state.connections).forEach(conn => {
+        Object.entries(state.connections).forEach(([peerId, conn]) => {
             if (conn && conn.open) {
                 try { conn.send(payload); } catch (e) {}
+            } else if (conn && conn.peerConnection && (conn.peerConnection.connectionState === 'failed' || conn.peerConnection.connectionState === 'closed')) {
+                delete state.connections[peerId];
             }
         });
     }
@@ -870,6 +929,9 @@
                 syncRoomStateToPlayers();
 
                 if (conn && conn.open) {
+                    const remainingMs = state.phase === 'PLAYING'
+                        ? Math.max(0, ROUND_DURATION_MS - (Date.now() - state.roundStartTime))
+                        : ROUND_DURATION_MS;
                     try {
                         conn.send({
                             type: 'SYNC_STATE',
@@ -877,7 +939,8 @@
                             phrases: state.phrases,
                             phase: state.phase,
                             currentRound: state.currentRound,
-                            roundStartTime: state.roundStartTime
+                            roundStartTime: state.roundStartTime,
+                            remainingMs: remainingMs
                         });
                     } catch (e) {}
                 }
@@ -892,21 +955,33 @@
                 state.currentRound = msg.currentRound || 0;
                 state.roundStartTime = msg.roundStartTime || 0;
 
+                // Calcular ancla local inmunizada contra desfases de reloj entre móvil y PC
+                const serverRemaining = typeof msg.remainingMs === 'number' ? msg.remainingMs : ROUND_DURATION_MS;
+                state.localRoundAnchor = Date.now() - (ROUND_DURATION_MS - serverRemaining);
+
                 const amIRegistered = state.players.some(p => p.id === state.myId);
                 if (amIRegistered) {
                     state.confirmedByHost = true;
-                    const statusEl = $('player-connection-status');
-                    if (statusEl) {
-                        statusEl.textContent = '✅ Confirmado en la lista del anfitrión';
-                        statusEl.className = 'text-xs text-emerald-400 font-semibold pt-1';
-                    }
+                    updatePlayerStatusUI('✅ Conectado y sincronizado con el anfitrión', 'text-emerald-400', false);
+                } else {
+                    // Si aún no aparecemos en la lista del anfitrión, reenviar inmediatamente JOIN_REQUEST
+                    sendToHost({
+                        type: 'JOIN_REQUEST',
+                        player: {
+                            id: state.myId,
+                            name: state.myName,
+                            studio: state.myStudio,
+                            avatar: state.myAvatar,
+                            isHost: false
+                        }
+                    });
                 }
 
                 if (state.phase === 'LOBBY') {
                     switchView('view-player-lobby');
                     renderPlayerLobby();
                 } else if (state.phase === 'PLAYING') {
-                    enterGameRound(state.currentRound, state.roundStartTime);
+                    enterGameRound(state.currentRound, state.localRoundAnchor);
                 } else if (state.phase === 'ENDED') {
                     clearInterval(state.timerInterval);
                     switchView('view-player-end');
@@ -1029,7 +1104,7 @@
         }, ROUND_DURATION_MS + 350);
     }
 
-    function enterGameRound(roundIndex, roundStartTime) {
+    function enterGameRound(roundIndex, roundAnchorTime) {
         switchView('view-game');
 
         // Evitar re-renderizar si ya estamos dentro de esta misma ronda
@@ -1063,7 +1138,7 @@
         // Iniciar temporizador sincronizado de 20 segundos
         clearInterval(state.timerInterval);
         const updateTimer = () => {
-            const elapsed = Date.now() - roundStartTime;
+            const elapsed = Date.now() - roundAnchorTime;
             const remainingMs = Math.max(0, ROUND_DURATION_MS - elapsed);
             const remainingSec = Math.ceil(remainingMs / 1000);
             const pct = Math.max(0, Math.min(100, (remainingMs / ROUND_DURATION_MS) * 100));
@@ -1417,6 +1492,20 @@
             syncRoomStateToPlayers();
             renderHostLobby();
             switchView('view-host-lobby');
+        });
+
+        // Botón manual de reconexión P2P para móviles
+        $('btn-retry-connect').addEventListener('click', () => {
+            if (state.role === 'PLAYER' && state.roomCode && state.myName) {
+                const playerObj = {
+                    id: state.myId,
+                    name: state.myName,
+                    studio: state.myStudio,
+                    avatar: state.myAvatar,
+                    isHost: false
+                };
+                initPlayerNetwork(state.roomCode, playerObj);
+            }
         });
 
         // Reconexión automática cuando un usuario de iPhone bloquea pantalla o vuelve a Safari
