@@ -432,16 +432,13 @@
                     🏆
                 </div>
                 <div class="space-y-2">
-                    <h2 class="text-2xl sm:text-3xl font-extrabold text-white">¡Ronda Finalizada!</h2>
+                    <span class="px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 text-xs font-bold">¡Ronda finalizada!</span>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-white">¡Mirad la pantalla del anfitrión!</h2>
                     <p class="text-sm text-slate-300 leading-relaxed">
-                        ¡Se acabó el tiempo! Todos los votos de los estudios han sido enviados al anfitrión.
+                        Todos los votos de los estudios han sido enviados. Solo el <strong class="text-amber-300">anfitrión</strong> puede desvelar ahora quién se lleva cada frase y premio de la cena.
                     </p>
                 </div>
-                <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 text-xs text-indigo-200 space-y-1">
-                    <p class="font-bold text-white">👀 ¡Todos a mirar la pantalla del anfitrión!</p>
-                    <p>Solo el anfitrión tiene acceso al veredicto final de cada frase y a los premios de estudio.</p>
-                </div>
-                <button id="btn-player-home" class="w-full py-3.5 px-6 rounded-2xl bg-slate-800 hover:bg-slate-700 text-sm font-bold text-white transition cursor-pointer">
+                <button id="btn-player-home" class="w-full py-3.5 px-6 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-bold text-white text-sm transition cursor-pointer">
                     Volver al Inicio
                 </button>
             </div>
@@ -451,20 +448,21 @@
              VISTA 4B: RESULTADOS EXCLUSIVOS DEL ANFITRIÓN
         ==================================================================== -->
         <section id="view-host-results" class="hidden space-y-6">
-            <div class="glass-card rounded-3xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4 border-t-2 border-amber-400/50">
+            <div class="glass-card rounded-3xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4 border-t-2 border-amber-500/50">
                 <div>
-                    <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Resultados Oficiales · Cena de Navidad</span>
-                    <h2 class="text-2xl sm:text-3xl font-extrabold text-white">Veredicto de los Estudios</h2>
+                    <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Informe Confidencial · Cena de Navidad</span>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-white">Resultados de la Partida</h2>
+                    <p class="text-xs sm:text-sm text-slate-300">Desglose completo por frase, bloque temático y estudio de arquitectura.</p>
                 </div>
-                <button id="btn-play-again" class="px-5 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 font-bold text-sm text-white shadow-lg transition cursor-pointer">
-                    🔄 Nueva Partida con el Grupo
+                <button id="btn-play-again" class="px-5 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 font-bold text-white text-sm shadow-lg transition cursor-pointer shrink-0">
+                    🔄 Nueva Partida en esta Sala
                 </button>
             </div>
 
-            <!-- Resumen Destacado (Persona más votada y Estudio protagonista) -->
-            <div id="results-summary-cards" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+            <!-- Tarjetas Destacadas: Protagonista y Estudio Más Señalado -->
+            <div id="results-summary-cards" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
 
-            <!-- Desglose detallado por frase y bloque -->
+            <!-- Desglose Pregunta a Pregunta -->
             <div id="results-breakdown-list" class="space-y-4"></div>
         </section>
 
@@ -472,52 +470,50 @@
 
     <!-- Pie de página -->
     <footer class="w-full max-w-4xl mx-auto px-4 py-4 text-center text-[11px] text-slate-500">
-        ¿Quién Dijo Qué? · Cena de Navidad Estudios de Arquitectura · Modo Sincronizado 20s · <span class="text-slate-400 font-semibold">v1.0</span>
+        ¿Quién Dijo Qué? · Edición Navidad Estudios de Arquitectura · v1.0
     </footer>
 
     <!-- =======================================================================
-         LÓGICA DE LA APLICACIÓN (SINCRONIZACIÓN MQTT WSS + REPERTORIO PDF)
+         LÓGICA DE LA APLICACIÓN (100% CLIENT-SIDE · MQTT WSS + BROADCAST)
     ======================================================================== -->
     <script>
     (() => {
-        const ROUND_DURATION_MS = 20000; // 20 segundos exactos sincronizados
+        const ROUND_DURATION_MS = 20000;
 
-        // Colección completa de 16 avatares
         const AVATARS = [
-            '🏛️', '📐', '👷‍♂️', '👷‍♀️', '🧑‍🎨', '🤓', '😎', '🧐',
-            '☕', '💻', '📏', '✏️', '🏗️', '🎄', '🎅', '🥂'
+            '👷‍♂️', '👷‍♀️', '🧑‍🎨', '📐', '🏛️', '☕', '💻', '👓',
+            '🧔', '👩‍💼', '🧑‍💻', '🦉', '🦊', '🐱', '🎅', '🎄'
         ];
 
-        // Metadatos visuales de los 4 bloques temáticos del PDF
         const BLOCK_META = {
             1: {
                 title: 'Bloque 1 · Frases míticas de los jefes a los empleados',
-                badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-400/30',
-                subtitle: '¿Qué jefe o responsable diría esto sin despeinarse?'
+                subtitle: '¿Qué jefe o responsable diría esto en el estudio?',
+                badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-400/30'
             },
             2: {
                 title: 'Bloque 2 · Frases recurrentes entre compañeros',
-                badgeClass: 'bg-sky-500/20 text-sky-300 border-sky-400/30',
-                subtitle: '¿A quién has oído decir esto en la mesa de al lado?'
+                subtitle: '¿A quién le has escuchado decir esto en su mesa?',
+                badgeClass: 'bg-sky-500/20 text-sky-300 border-sky-400/30'
             },
             3: {
                 title: 'Bloque 3 · Acciones y situaciones del día a día',
-                badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30',
-                subtitle: '¿Quién protagoniza esta escena cada semana en el estudio?'
+                subtitle: '¿Quién protagoniza esta escena cada semana?',
+                badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30'
             },
             4: {
-                title: 'Bloque 4 · Arquetipos de estudio (Premios)',
-                badgeClass: 'bg-purple-500/20 text-purple-300 border-purple-400/30',
-                subtitle: 'Vota quién merece llevarse este premio honorífico esta noche'
+                title: 'Bloque 4 · Arquetipos de estudio (para repartir premios)',
+                subtitle: '¿Quién se merece este premio honorífico de Navidad?',
+                badgeClass: 'bg-purple-500/20 text-purple-300 border-purple-400/30'
             }
         };
 
-        // Las 66 frases oficiales del PDF clasificadas en sus 4 bloques temáticos (con aclaraciones completas)
+        // Las 66 frases oficiales del PDF clasificadas en sus 4 bloques temáticos con sus aclaraciones completas
         const MASTER_PHRASES = [
-            // BLOQUE 1: Frases míticas de los jefes a los empleados (1-18)
+            // BLOQUE 1: Frases míticas de los jefes a los empleados (1 - 18)
             { id: 1, block: 1, text: '"Esto es un proyecto rápido, en una tarde lo tenéis ventilado." (Edificio de 200 viviendas con una parcela en L y desnivel de 8m).' },
             { id: 2, block: 1, text: '"Hay que darle una vuelta, no acaba de quedar bien." (Vuelta nº 15 y seguimos).' },
-            { id: 3, block: 1, text: '"No podemos hacer eso, es muy caro." (Traducción: el cliente no tiene un duro, vendemos un salón cocina comedor como espacio polivalente con 3 ámbitos que suena mejor, los tabiques son de papel y los cerramientos de cartón, las ventanas con vidrio son opcionales si sobra dinero si no colocamos metacrilato).' },
+            { id: 3, block: 1, text: '"No podemos hacer eso, es muy caro." (Traducción: el cliente no tiene un duro, vendemos un salón cocina comedor como espacio polivalente con 3 ámbitos que suena mejor, los tabiques son de papel y los cerramientos de cartón, las ventanas con vidrio son opcionales si sobra dinero sino colocamos metacrilato).' },
             { id: 4, block: 1, text: '"¿Cómo vas con lo mío?" (Preguntado 10 minutos después de ponerte con ello).' },
             { id: 5, block: 1, text: '"Me gusta, pero hazme tres opciones más totalmente distintas para comparar." (A ver si con suerte una de esas 3 distintas es la que a mí me gusta).' },
             { id: 6, block: 1, text: '"¿Por qué habéis puesto esta distribución así?" (Fue idea suya hace dos semanas).' },
@@ -525,32 +521,32 @@
             { id: 8, block: 1, text: '"Imprímelo en A1 para verlo bien, que en pantalla engaña." (Igual lo que hacen falta son gafas graduadas).' },
             { id: 9, block: 1, text: '"Eso en obra ya se arreglará." (Sorpresa: no se arregló e incluso se pregunta por qué nadie lo solucionó antes).' },
             { id: 10, block: 1, text: '"Ponedle unos arbolitos y unas personitas para que el cliente lo entienda." (La propuesta es una castaña, pero si tiene arbolitos y personas ya funciona mejor).' },
-            { id: 11, block: 1, text: '"No os liéis con los detalles constructivos, es solo un anteproyecto." (A los 5 minutos indica que se coloque un sofá con cojines en la planta y que los hornillos de la vitro sean simétricos).' },
-            { id: 12, block: 1, text: '"¿Quién ha tocado mi archivo? Tenía cosas dibujadas y ya no están." (Bloques explotados, campos desvinculados, elementos en capas inventadas y polilíneas en 3D, el combo dominicano).' },
+            { id: 11, block: 1, text: '"No os lieis con los detalles constructivos, es solo un anteproyecto." (A los 5 minutos indica que se coloque un sofá con cojines en la planta y que los hornillos de la vitro sean simétricos).' },
+            { id: 12, block: 1, text: '"¿Quién ha tocado mi archivo? Tenía cosas dibujadas y ya no están." (Bloques explotados, campos desvinculados, elementos en capas inventadas y polilíneas en 3d, el combo dominicano).' },
             { id: 13, block: 1, text: '"Vamos un poco justos de tiempo, hay que cerrar cosas." (Lleva 5 semanas viendo ideas en revistas de arquitectura o Pinterest cambiando materiales, fachada, despieces sin convencerle ninguna. A última hora se escoge la peor combinación posible y se dibuja en 2 días).' },
-            { id: 14, block: 1, text: '"¿Eso cumple normativa? Bueno, mejor lo ponemos así." (La eterna carta del cumplimiento de normativa para hacer los cambios que quiere; sorpresa: la normativa no era el problema).' },
-            { id: 15, block: 1, text: '"Ya estáis con los dichosos bloques, yo no sé qué os aporta, así no hay quien dibuje." (El orden y la estructuración de ficheros coarta su libertad; sin bloques la vida sería más sencilla y un infierno de capas, colores y polilíneas en 3D por todo el dibujo).' },
-            { id: 16, block: 1, text: '"Vamos a ir levantando un 3D y haciendo un render para ver la pinta que tiene." (Aún no sabemos ni para qué uso se destina el edificio ni dónde está la parcela, pero ya hay render para vender la idea al promotor).' },
+            { id: 14, block: 1, text: '"¿Eso cumple normativa? Bueno, mejor lo ponemos así." (La eterna carta del cumplimiento de normativa para hacer los cambios que quiere, sorpresa la normativa no era el problema).' },
+            { id: 15, block: 1, text: '"Ya estáis con los dichosos bloques, yo no sé que os aporta así no hay quien dibuje." (El orden y la estructuración de ficheros coarta su libertad, sin bloques la vida sería más sencilla y un infierno de capas, colores y polilíneas en 3D por todo el dibujo).' },
+            { id: 16, block: 1, text: '"Vamos a ir levantando un 3d y haciendo un render para ver la pinta que tiene." (Aún no sabemos ni para que uso se destina el edificio, ni donde está la parcela pero ya hay render para vender la idea al promotor).' },
             { id: 17, block: 1, text: '"¿Eso no lo hace la IA?" (La IA es esa entidad que sale en las noticias y al parecer hace el trabajo sola, pero no hace esos comentarios en obra al albañil por si le tiran un ladrillo a la cabeza).' },
-            { id: 18, block: 1, text: '"El PDF pesa mucho, haced que pese 10 MB." (Es su unidad de medida, da igual que el fichero pese 1 TB, seguro que se puede comprimir).' },
+            { id: 18, block: 1, text: '"El pdf pesa mucho, haced que pese 10mb." (Es su unidad de medida, da igual que el fichero pese 1tb, seguro que se puede comprimir).' },
 
-            // BLOQUE 2: Frases recurrentes entre compañeros (19-29)
-            { id: 19, block: 2, text: '"Se me ha cerrado el AutoCAD sin guardar. ¿Cómo recupero lo que perdí?" (No sabe lo que es Ctrl+S, ni configurar el guardado automático, lleva 5 horas sin guardar).' },
-            { id: 20, block: 2, text: '"¿Quién ha dibujado todo en color? Hay que colocar todo por capa si no luego pasa lo que pasa." (Tiene su vida organizada por capas, si le falta una o le cambias el color ya se le ha jodido el día).' },
+            // BLOQUE 2: Frases recurrentes entre compañeros (19 - 29)
+            { id: 19, block: 2, text: '"Se me ha cerrado el AutoCAD sin guardar. ¿Como recupero lo que perdí?" (No sabe lo que es el Ctrl+S, ni configurar el guardado automático, lleva 5 horas sin guardar).' },
+            { id: 20, block: 2, text: '"Quién ha dibujado todo en color, hay que colocar todo por capa sino luego pasa lo que pasa." (Tiene su vida organizada por capas, si le falta una o le cambias el color ya se le ha jodido el día).' },
             { id: 21, block: 2, text: '"El plotter/impresora se ha vuelto a atascar, yo le di a imprimir y da error." (Al mínimo problema levanta las manos del teclado y se declara inocente ante el juez).' },
             { id: 22, block: 2, text: '"¿Alguien sabe dónde está la carpeta de DEFINITIVO_FINAL_V3_AHORASI?" (Todos lo miráis con cara de póker, sabiendo que en algún momento también habéis nombrado algún archivo igual).' },
             { id: 23, block: 2, text: '"Llevo todo el día moviendo un tabique 5 centímetros a la derecha y luego a la izquierda." (Decisiones que parecen insignificantes pero que marcan toda la diferencia, sobre todo cuando llevas una semana cambiándolo sin avanzar en el resto).' },
-            { id: 24, block: 2, text: '"Bueno, este pilar no coincide en la vertical, pero apeamos y listo, que si no me jode la distribución." (Coordinar disciplinas no va con él, prefiere la libertad de la distribución sin contar con la estructura e instalaciones, total son accesorias).' },
-            { id: 25, block: 2, text: '"Eso no es así, míralo en el CTE o en las NHV." (No se lo ha mirado nunca, le suena de oídas, pero te obliga a mirártelo tú que lo tenías claro y sí te lo habías mirado).' },
-            { id: 26, block: 2, text: '"¿Para qué demonios vas a hacer una sección, si todavía no tengo la planta lista?" (Su planta lo es todo, avanzar sin ella es perder el tiempo; tarda 7 semanas en cerrarla y tenéis 8 para la entrega de toda la documentación).' },
+            { id: 24, block: 2, text: '"Bueno este pilar no coincide en la vertical, pero apeamos y listo, que si no me jode la distribución." (Coordinar disciplinas no va con él, prefiere la libertad de la distribución sin contar con la estructura e instalaciones total son accesorias).' },
+            { id: 25, block: 2, text: '"Eso no es así, míralo en el CTE o en las NHV." (No se lo ha mirado nunca le suena de oídas, pero te obliga a mirártelo tú que lo tenías claro y sí te lo habías mirado).' },
+            { id: 26, block: 2, text: '"Para qué demonios vas a hacer una sección, si todavía no tengo la planta lista." (Su planta lo es todo, avanzar sin ella es perder el tiempo, tarda 7 semanas en cerrarla y tenéis 8 para la entrega de toda la documentación).' },
             { id: 27, block: 2, text: '"Esto en Rhino salía en dos clics."' },
-            { id: 28, block: 2, text: '"No me da la vida para maquetar todo." (Se agobia definiendo los milímetros exactos entre ventanas de la presentación y componiendo su obra magna, mientras sus compañeros se han peleado con la distribución, normativa, modelado 3D, etc.).' },
+            { id: 28, block: 2, text: '"No me da la vida para maquetar todo." (Se agobia definiendo los milímetros exactos entre ventanas de la presentación y componiendo su obra magna, mientras sus compañeros se han peleado con la distribución, normativa, modelado 3d, etc.).' },
             { id: 29, block: 2, text: '"Hoy me voy a mi hora." (Vuelves 2 horas más tarde y sigue ahí).' },
 
-            // BLOQUE 3: Acciones y situaciones del día a día (30-46)
+            // BLOQUE 3: Acciones y situaciones del día a día (30 - 46)
             { id: 30, block: 3, text: 'Quedarse mirando fijamente una línea en la pantalla durante 20 minutos sin mover el ratón.' },
             { id: 31, block: 3, text: 'Hacer "Ctrl+S" compulsivamente cada tres segundos por puro trauma.' },
-            { id: 32, block: 3, text: 'Medir cosas cotidianas (la mesa del bar, el baño del restaurante) a palmos o a ojo calculando la altura libre.' },
+            { id: 32, block: 3, text: 'Medir cosas cotidianas (la mesa del bar, el baño del restaurante) a palmos o a ojos calculando la altura libre.' },
             { id: 33, block: 3, text: 'Tener 47 pestañas de Chrome abiertas buscando "referencias de escaleras de madera".' },
             { id: 34, block: 3, text: 'Llamar a un archivo ENTREGA_FINAL, luego ENTREGA_FINAL_BUENA y acabar enviando ENTREGA_DEFINITIVA_ESTA_SI.' },
             { id: 35, block: 3, text: 'Fingir que entiendes perfectamente un croquis del jefe que parece un encefalograma plano.' },
@@ -566,8 +562,8 @@
             { id: 45, block: 3, text: 'Decir "voy al baño" y aprovechar para mirar el móvil 10 minutos escondido.' },
             { id: 46, block: 3, text: 'Suspirar sonoramente cada vez que entra un correo con el asunto "Cambios".' },
 
-            // BLOQUE 4: Arquetipos de estudio (para repartir premios) (47-66)
-            { id: 47, block: 4, text: 'El Señor/a de los Renders: Vive en V-Ray, Corona o Lumion. Su ordenador suena como un avión despegando y siempre dice "falta postproducción en Photoshop".' },
+            // BLOQUE 4: Arquetipos de estudio (para repartir premios) (47 - 66)
+            { id: 47, block: 4, text: 'El Señor/a de los Renders: Vive en V-Ray, Corona o Lumion. Su ordenador suena como un avión despegando y siempre dice que "falta postproducción en Photoshop".' },
             { id: 48, block: 4, text: 'El Purista del Detalle: Pasa tres días dibujando el encuentro de un vierteaguas que nadie va a mirar jamás.' },
             { id: 49, block: 4, text: 'El Coleccionista de Capas: Tiene 400 capas en AutoCAD llamadas Capa 1, Capa 1 copia, No borrar, Provisional.' },
             { id: 50, block: 4, text: 'El/La de "Yo lo hago en BIM": Mira por encima del hombro a los que siguen usando CAD y predica la palabra de Revit como una religión.' },
@@ -589,261 +585,432 @@
             { id: 66, block: 4, text: 'El/La Amante del Papel Vegetal: Gasta más croquis al día que un estudio entero en un mes.' }
         ];
 
-        // Separa la frase principal entre comillas de su aclaración final entre paréntesis
+        // Separa la frase principal de su aclaración final entre paréntesis
         function splitPhraseAndNote(rawText) {
-            const text = String(rawText || '').trim();
-            const match = text.match(/^(".*?")\s*(\([^()]+\)\.?)$/);
-            if (match) {
+            const match = rawText.match(/^(.*?)(\s*\([^()]+\)\.?\s*)$/);
+            if (match && match[1].trim().length > 0) {
                 return {
                     main: match[1].trim(),
                     note: match[2].trim()
                 };
             }
-            return { main: text, note: '' };
+            return { main: rawText.trim(), note: '' };
         }
 
-        // Generador de viñetas cómicas en SVG para ejemplificar cada frase de forma humorística
+        // Generador de viñetas cómicas en SVG personalizadas para las 66 frases del repertorio
         function getComicIllustrationForPhrase(phrase) {
             const id = phrase ? phrase.id : 1;
-            const block = phrase ? phrase.block : 1;
 
             const scenes = {
                 1: { top: '200 VIVIENDAS · PARCELA EN L · 8M DESNIVEL', art: `
-                    <rect x="24" y="62" width="120" height="42" rx="4" fill="#1e293b" stroke="#64748b"/>
-                    <path d="M32 94 L62 84 L95 72 L134 54" stroke="#f59e0b" stroke-width="3" fill="none"/>
-                    <rect x="85" y="34" width="44" height="36" fill="#6366f1" rx="2"/>
-                    <text x="107" y="55" font-size="9" fill="#fff" text-anchor="middle" font-weight="bold">200 VIV</text>
-                    <circle cx="215" cy="48" r="14" fill="#fde047"/>
-                    <text x="215" y="53" font-size="15" text-anchor="middle">😎</text>
-                    <rect x="165" y="68" width="105" height="28" rx="10" fill="#f59e0b"/>
-                    <text x="217" y="85" font-size="10" fill="#0f172a" text-anchor="middle" font-weight="800">"¡EN UNA TARDE!"</text>
+                    <path d="M26 94 L62 84 L96 72 L132 54 L132 94 Z" fill="#1e293b" stroke="#64748b"/>
+                    <rect x="86" y="34" width="42" height="36" fill="#6366f1" rx="2"/>
+                    <text x="107" y="55" font-size="8.5" fill="#fff" text-anchor="middle" font-weight="bold">200 VIV</text>
+                    <text x="208" y="54" font-size="22" text-anchor="middle">😎</text>
+                    <rect x="155" y="66" width="110" height="28" rx="9" fill="#f59e0b"/>
+                    <text x="210" y="84" font-size="9.5" fill="#0f172a" text-anchor="middle" font-weight="800">"¡EN UNA TARDE!"</text>
                 `},
                 2: { top: 'REVISIÓN DE PROYECTO · VUELTA Nº 15', art: `
-                    <path d="M140 28 A34 34 0 1 1 108 55" stroke="#a855f7" stroke-width="6" fill="none" stroke-linecap="round"/>
+                    <path d="M140 28 A33 33 0 1 1 108 55" stroke="#a855f7" stroke-width="5" fill="none" stroke-linecap="round"/>
                     <polygon points="103,46 118,52 106,63" fill="#a855f7"/>
-                    <text x="140" y="68" font-size="18" fill="#fff" text-anchor="middle" font-weight="900">V.15</text>
-                    <text x="65" y="70" font-size="28" text-anchor="middle">😵‍💫</text>
-                    <text x="215" y="70" font-size="28" text-anchor="middle">🧐</text>
+                    <text x="140" y="67" font-size="16" fill="#fff" text-anchor="middle" font-weight="900">V.15</text>
+                    <text x="64" y="70" font-size="28" text-anchor="middle">😵‍💫</text>
+                    <text x="216" y="70" font-size="28" text-anchor="middle">🧐</text>
                 `},
-                3: { top: 'PRESUPUESTO LOW-COST EXTREMO', art: `
-                    <rect x="45" y="34" width="190" height="62" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-dasharray="4 3"/>
-                    <line x1="108" y1="34" x2="108" y2="96" stroke="#475569" stroke-dasharray="2 2"/>
-                    <line x1="172" y1="34" x2="172" y2="96" stroke="#475569" stroke-dasharray="2 2"/>
-                    <text x="76" y="62" font-size="10" fill="#94a3b8" text-anchor="middle">SALÓN</text>
-                    <text x="140" y="62" font-size="10" fill="#94a3b8" text-anchor="middle">COCINA</text>
-                    <text x="204" y="62" font-size="10" fill="#94a3b8" text-anchor="middle">COMEDOR</text>
-                    <text x="140" y="84" font-size="10" fill="#fde047" text-anchor="middle" font-weight="bold">12 m² · TABIQUES DE PAPEL 💸</text>
+                3: { top: 'SALÓN-COCINA-COMEDOR EN 3 ÁMBITOS · METACRILATO', art: `
+                    <rect x="38" y="34" width="204" height="62" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-dasharray="4 3"/>
+                    <line x1="106" y1="34" x2="106" y2="96" stroke="#475569" stroke-dasharray="2 2"/>
+                    <line x1="174" y1="34" x2="174" y2="96" stroke="#475569" stroke-dasharray="2 2"/>
+                    <text x="72" y="58" font-size="9" fill="#94a3b8" text-anchor="middle">SALÓN</text>
+                    <text x="140" y="58" font-size="9" fill="#94a3b8" text-anchor="middle">COCINA</text>
+                    <text x="208" y="58" font-size="9" fill="#94a3b8" text-anchor="middle">COMEDOR</text>
+                    <text x="140" y="83" font-size="9" fill="#fde047" text-anchor="middle" font-weight="bold">TABIQUES DE PAPEL + METACRILATO 💸</text>
                 `},
-                4: { top: 'CRONÓMETRO DEL JEFE: 00:10:00', art: `
-                    <circle cx="95" cy="64" r="28" fill="#1e293b" stroke="#ef4444" stroke-width="3"/>
-                    <line x1="95" y1="64" x2="95" y2="44" stroke="#ef4444" stroke-width="3"/>
-                    <line x1="95" y1="64" x2="110" y2="64" stroke="#fff" stroke-width="2.5"/>
-                    <text x="95" y="103" font-size="9" fill="#fca5a5" text-anchor="middle" font-weight="bold">10 MINUTOS</text>
-                    <rect x="142" y="42" width="115" height="36" rx="12" fill="#ef4444"/>
-                    <text x="199" y="64" font-size="11" fill="#fff" text-anchor="middle" font-weight="800">"¿CÓMO VAS?"</text>
+                4: { top: 'CRONÓMETRO DEL JEFE: 10 MINUTOS', art: `
+                    <circle cx="88" cy="64" r="27" fill="#1e293b" stroke="#ef4444" stroke-width="3"/>
+                    <line x1="88" y1="64" x2="88" y2="44" stroke="#ef4444" stroke-width="3"/>
+                    <line x1="88" y1="64" x2="104" y2="64" stroke="#fff" stroke-width="2.5"/>
+                    <text x="88" y="102" font-size="9" fill="#fca5a5" text-anchor="middle" font-weight="bold">10 MINUTOS</text>
+                    <rect x="136" y="42" width="122" height="38" rx="11" fill="#ef4444"/>
+                    <text x="197" y="65" font-size="10.5" fill="#fff" text-anchor="middle" font-weight="800">"¿CÓMO VAS?"</text>
                 `},
-                5: { top: 'OPCIONES DE DISTRIBUCIÓN', art: `
-                    <rect x="26" y="38" width="52" height="52" rx="6" fill="#1e293b" stroke="#10b981" stroke-width="2"/>
-                    <text x="52" y="68" font-size="12" fill="#10b981" text-anchor="middle" font-weight="bold">OP. A ✓</text>
-                    <rect x="88" y="38" width="52" height="52" rx="6" fill="#1e293b" stroke="#f59e0b"/>
-                    <text x="114" y="68" font-size="11" fill="#f59e0b" text-anchor="middle">OP. B ?</text>
-                    <rect x="150" y="38" width="52" height="52" rx="6" fill="#1e293b" stroke="#f59e0b"/>
-                    <text x="176" y="68" font-size="11" fill="#f59e0b" text-anchor="middle">OP. C ?</text>
-                    <rect x="212" y="38" width="52" height="52" rx="6" fill="#1e293b" stroke="#f59e0b"/>
-                    <text x="238" y="68" font-size="11" fill="#f59e0b" text-anchor="middle">OP. D ?</text>
+                5: { top: '3 OPCIONES MÁS TOTALMENTE DISTINTAS', art: `
+                    <rect x="24" y="38" width="52" height="52" rx="6" fill="#1e293b" stroke="#10b981" stroke-width="2"/>
+                    <text x="50" y="68" font-size="10.5" fill="#10b981" text-anchor="middle" font-weight="bold">OP. 1 ✓</text>
+                    <rect x="86" y="38" width="52" height="52" rx="6" fill="#1e293b" stroke="#f59e0b"/>
+                    <text x="112" y="68" font-size="10.5" fill="#f59e0b" text-anchor="middle">OP. 2 ?</text>
+                    <rect x="148" y="38" width="52" height="52" rx="6" fill="#1e293b" stroke="#f59e0b"/>
+                    <text x="174" y="68" font-size="10.5" fill="#f59e0b" text-anchor="middle">OP. 3 ?</text>
+                    <rect x="210" y="38" width="52" height="52" rx="6" fill="#1e293b" stroke="#f59e0b"/>
+                    <text x="236" y="68" font-size="10.5" fill="#f59e0b" text-anchor="middle">OP. 4 ?</text>
                 `},
-                6: { top: 'AMNESIA DE REUNIÓN', art: `
-                    <text x="72" y="72" font-size="34" text-anchor="middle">🤷‍♂️</text>
-                    <path d="M110 64 L165 64" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 3"/>
-                    <text x="205" y="72" font-size="34" text-anchor="middle">🤬</text>
-                    <text x="140" y="102" font-size="10" fill="#fde047" text-anchor="middle" font-weight="bold">"¡PERO SI LO DIJISTE TÚ!"</text>
+                6: { top: 'IDEA SUYA DE HACE DOS SEMANAS', art: `
+                    <text x="68" y="70" font-size="32" text-anchor="middle">🤷‍♂️</text>
+                    <text x="140" y="60" font-size="9.5" fill="#94a3b8" text-anchor="middle">HACE 2 SEMANAS</text>
+                    <path d="M105 68 L175 68" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 3"/>
+                    <text x="212" y="70" font-size="32" text-anchor="middle">🤬</text>
+                    <text x="140" y="102" font-size="9.5" fill="#fde047" text-anchor="middle" font-weight="bold">"¿POR QUÉ ESTÁ ASÍ?"</text>
                 `},
-                7: { top: 'PLANTA AMEBA vs SIMETRÍA', art: `
+                7: { top: 'PLANTA EN FORMA DE AMEBA vs SIMETRÍA', art: `
                     <path d="M55 64 C40 36, 95 28, 112 52 C130 76, 95 100, 66 90 C44 82, 65 78, 55 64 Z" fill="#6366f1" opacity="0.85"/>
-                    <text x="84" y="68" font-size="10" fill="#fff" text-anchor="middle" font-weight="bold">AMEBA</text>
-                    <line x1="155" y1="30" x2="155" y2="98" stroke="#ef4444" stroke-width="2" stroke-dasharray="4 3"/>
-                    <text x="212" y="62" font-size="11" fill="#fca5a5" text-anchor="middle" font-weight="bold">"¡HAZLA</text>
-                    <text x="212" y="77" font-size="11" fill="#fca5a5" text-anchor="middle" font-weight="bold">SIMÉTRICA!"</text>
+                    <text x="84" y="68" font-size="9.5" fill="#fff" text-anchor="middle" font-weight="bold">AMEBA</text>
+                    <line x1="152" y1="30" x2="152" y2="98" stroke="#ef4444" stroke-width="2" stroke-dasharray="4 3"/>
+                    <text x="212" y="62" font-size="10.5" fill="#fca5a5" text-anchor="middle" font-weight="bold">"¡MÁS LIMPIO</text>
+                    <text x="212" y="77" font-size="10.5" fill="#fca5a5" text-anchor="middle" font-weight="bold">Y SIMÉTRICO!"</text>
                 `},
-                8: { top: 'PLOTTER A1 GIGANTE', art: `
+                8: { top: 'IMPRIMIR EN A1 · EN PANTALLA ENGAÑA', art: `
                     <rect x="42" y="34" width="110" height="66" rx="4" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
                     <line x1="54" y1="50" x2="140" y2="50" stroke="#334155" stroke-width="2"/>
                     <line x1="54" y1="66" x2="125" y2="66" stroke="#334155" stroke-width="2"/>
                     <text x="97" y="88" font-size="12" fill="#0f172a" text-anchor="middle" font-weight="900">PLANO A1</text>
-                    <text x="212" y="72" font-size="34" text-anchor="middle">👓</text>
-                    <text x="212" y="98" font-size="9" fill="#94a3b8" text-anchor="middle">EN PANTALLA ENGAÑA</text>
+                    <text x="212" y="70" font-size="34" text-anchor="middle">👓</text>
+                    <text x="212" y="98" font-size="8.5" fill="#94a3b8" text-anchor="middle">GAFAS GRADUADAS</text>
                 `},
-                9: { top: 'DIRECCIÓN DE OBRA', art: `
-                    <text x="72" y="72" font-size="34" text-anchor="middle">👷‍♂️</text>
-                    <rect x="115" y="42" width="130" height="44" rx="10" fill="#f97316"/>
-                    <text x="180" y="62" font-size="11" fill="#fff" text-anchor="middle" font-weight="800">"EN OBRA YA</text>
-                    <text x="180" y="76" font-size="11" fill="#fff" text-anchor="middle" font-weight="800">SE ARREGLARÁ" 🧱</text>
+                9: { top: 'EN OBRA YA SE ARREGLARÁ (SPOILER: NO)', art: `
+                    <text x="68" y="72" font-size="34" text-anchor="middle">👷‍♂️</text>
+                    <rect x="112" y="40" width="136" height="46" rx="10" fill="#f97316"/>
+                    <text x="180" y="60" font-size="10.5" fill="#fff" text-anchor="middle" font-weight="800">"EN OBRA YA</text>
+                    <text x="180" y="75" font-size="10.5" fill="#fff" text-anchor="middle" font-weight="800">SE ARREGLARÁ" 🧱</text>
                 `},
-                10: { top: 'MAQUILLAJE DE PROYECTO', art: `
-                    <rect x="95" y="45" width="90" height="48" fill="#475569"/>
-                    <text x="52" y="85" font-size="32" text-anchor="middle">🌳</text>
-                    <text x="228" y="85" font-size="32" text-anchor="middle">🌲</text>
-                    <text x="122" y="92" font-size="20" text-anchor="middle">🚶</text>
-                    <text x="158" y="92" font-size="20" text-anchor="middle">🐕</text>
-                    <text x="140" y="36" font-size="10" fill="#6ee7b7" text-anchor="middle" font-weight="bold">¡VENDIDO CON ARBOLITOS!</text>
+                10: { top: 'PONEDLE ARBOLITOS Y PERSONITAS', art: `
+                    <rect x="95" y="48" width="90" height="44" fill="#475569"/>
+                    <text x="52" y="86" font-size="30" text-anchor="middle">🌳</text>
+                    <text x="228" y="86" font-size="30" text-anchor="middle">🌲</text>
+                    <text x="122" y="92" font-size="18" text-anchor="middle">🚶</text>
+                    <text x="158" y="92" font-size="18" text-anchor="middle">🧍‍♀️</text>
+                    <text x="140" y="36" font-size="9.5" fill="#6ee7b7" text-anchor="middle" font-weight="bold">¡PROPUESTA SALVADA CON ÁRBOLES!</text>
                 `},
-                12: { top: 'ARCHIVO DESTROZADO', art: `
-                    <text x="72" y="72" font-size="34" text-anchor="middle">💥</text>
-                    <text x="180" y="54" font-size="11" fill="#f87171" text-anchor="middle" font-weight="bold">BLOQUES EXPLOTADOS</text>
-                    <text x="180" y="72" font-size="11" fill="#fde047" text-anchor="middle" font-weight="bold">CAPAS INVENTADAS</text>
-                    <text x="180" y="90" font-size="11" fill="#38bdf8" text-anchor="middle" font-weight="bold">POLILÍNEAS EN 3D</text>
+                11: { top: 'SOLO ES UN ANTEPROYECTO · VITRO SIMÉTRICA', art: `
+                    <text x="72" y="72" font-size="32" text-anchor="middle">🛋️</text>
+                    <rect x="115" y="42" width="135" height="48" rx="8" fill="#1e293b" stroke="#38bdf8"/>
+                    <text x="182" y="62" font-size="10" fill="#38bdf8" text-anchor="middle" font-weight="bold">COJINES EN SOFÁ</text>
+                    <text x="182" y="78" font-size="10" fill="#fde047" text-anchor="middle" font-weight="bold">+ HORNILLOS VITRO 🔥</text>
                 `},
-                16: { top: 'RENDER SIN PARCELA NI USO', art: `
-                    <rect x="44" y="34" width="192" height="62" rx="8" fill="url(#gRender)" stroke="#a855f7"/>
-                    <defs><linearGradient id="gRender" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#312e81"/><stop offset="100%" stop-color="#be185d"/></linearGradient></defs>
-                    <text x="140" y="62" font-size="13" fill="#fff" text-anchor="middle" font-weight="900">✨ SUPER RENDER 8K ✨</text>
-                    <text x="140" y="82" font-size="10" fill="#fde047" text-anchor="middle">PARCELA: DESCONOCIDA · USO: ???</text>
+                12: { top: 'COMBO DOMINICANO EN TU ARCHIVO', art: `
+                    <text x="68" y="72" font-size="34" text-anchor="middle">💥</text>
+                    <text x="182" y="52" font-size="10.5" fill="#f87171" text-anchor="middle" font-weight="bold">BLOQUES EXPLOTADOS</text>
+                    <text x="182" y="70" font-size="10.5" fill="#fde047" text-anchor="middle" font-weight="bold">CAPAS INVENTADAS</text>
+                    <text x="182" y="88" font-size="10.5" fill="#38bdf8" text-anchor="middle" font-weight="bold">POLILÍNEAS EN 3D</text>
                 `},
-                17: { top: 'INTELIGENCIA ARTIFICIAL EN OBRA', art: `
-                    <text x="75" y="72" font-size="34" text-anchor="middle">🤖</text>
-                    <text x="140" y="70" font-size="18" fill="#94a3b8" text-anchor="middle">VS</text>
-                    <text x="205" y="72" font-size="34" text-anchor="middle">🧱👷</text>
-                    <text x="140" y="102" font-size="10" fill="#fca5a5" text-anchor="middle" font-weight="bold">"¿ESO NO LO HACE LA IA?"</text>
+                13: { top: '5 SEMANAS DE PINTEREST · 2 DÍAS DE ENTREGA', art: `
+                    <rect x="34" y="42" width="95" height="44" rx="6" fill="#be185d"/>
+                    <text x="81" y="62" font-size="10" fill="#fff" text-anchor="middle" font-weight="bold">5 SEMANAS</text>
+                    <text x="81" y="76" font-size="9" fill="#fbcfe8" text-anchor="middle">PINTEREST 📌</text>
+                    <text x="142" y="69" font-size="18" fill="#fde047" text-anchor="middle">➡️</text>
+                    <rect x="155" y="42" width="95" height="44" rx="6" fill="#ef4444"/>
+                    <text x="202" y="62" font-size="10" fill="#fff" text-anchor="middle" font-weight="bold">2 DÍAS</text>
+                    <text x="202" y="76" font-size="9" fill="#fecaca" text-anchor="middle">ENTREGA 🔥</text>
                 `},
-                18: { top: 'COMPRESIÓN IMPOSIBLE', art: `
+                14: { top: 'LA EXCUSA DE LA NORMATIVA', art: `
+                    <rect x="40" y="38" width="84" height="54" rx="6" fill="#1e293b" stroke="#f59e0b" stroke-width="2"/>
+                    <text x="82" y="62" font-size="11" fill="#fbbf24" text-anchor="middle" font-weight="900">CTE / PGOU</text>
+                    <text x="82" y="78" font-size="9" fill="#94a3b8" text-anchor="middle">LA EXCUSA</text>
+                    <text x="195" y="62" font-size="11" fill="#f87171" text-anchor="middle" font-weight="bold">"NO CUMPLE..."</text>
+                    <text x="195" y="80" font-size="10" fill="#e2e8f0" text-anchor="middle">(Sí cumplía 😏)</text>
+                `},
+                15: { top: 'SIN BLOQUES · CAOS LIBRE DE CAPAS', art: `
+                    <line x1="40" y1="45" x2="120" y2="85" stroke="#ef4444" stroke-width="3"/>
+                    <line x1="120" y1="45" x2="40" y2="85" stroke="#ef4444" stroke-width="3"/>
+                    <rect x="52" y="48" width="56" height="34" fill="none" stroke="#38bdf8" stroke-width="2"/>
+                    <text x="192" y="62" font-size="11" fill="#fde047" text-anchor="middle" font-weight="bold">"¡FUERA BLOQUES!"</text>
+                    <text x="192" y="80" font-size="9.5" fill="#94a3b8" text-anchor="middle">INFIERNO DE LÍNEAS 3D</text>
+                `},
+                16: { top: 'RENDER 3D SIN PARCELA NI USO', art: `
+                    <rect x="44" y="34" width="192" height="62" rx="8" fill="#312e81" stroke="#a855f7"/>
+                    <text x="140" y="60" font-size="12.5" fill="#fff" text-anchor="middle" font-weight="900">✨ SUPER RENDER 8K ✨</text>
+                    <text x="140" y="80" font-size="9.5" fill="#fde047" text-anchor="middle">PARCELA: ?? · USO EDIFICIO: ??</text>
+                `},
+                17: { top: '¿ESO NO LO HACE LA IA?', art: `
+                    <text x="72" y="72" font-size="34" text-anchor="middle">🤖</text>
+                    <text x="140" y="70" font-size="15" fill="#94a3b8" text-anchor="middle" font-weight="bold">VS</text>
+                    <text x="208" y="72" font-size="34" text-anchor="middle">🧱👷</text>
+                    <text x="140" y="102" font-size="9.5" fill="#fca5a5" text-anchor="middle" font-weight="bold">LA IA NO VA A OBRA A RECIBIR LADRILLOS</text>
+                `},
+                18: { top: 'COMPRIMIR 1 TB A 10 MB', art: `
                     <rect x="34" y="45" width="76" height="38" rx="6" fill="#ef4444"/>
                     <text x="72" y="69" font-size="13" fill="#fff" text-anchor="middle" font-weight="900">1.0 TB</text>
                     <text x="140" y="69" font-size="20" fill="#fde047" text-anchor="middle">🗜️➡️</text>
                     <rect x="170" y="45" width="76" height="38" rx="6" fill="#10b981"/>
                     <text x="208" y="69" font-size="13" fill="#0f172a" text-anchor="middle" font-weight="900">10 MB</text>
                 `},
-                19: { top: 'FATAL ERROR · AUTOCAD', art: `
+                19: { top: 'FATAL ERROR EN AUTOCAD · 5H SIN GUARDAR', art: `
                     <rect x="44" y="34" width="192" height="64" rx="8" fill="#7f1d1d" stroke="#ef4444" stroke-width="2"/>
-                    <text x="140" y="58" font-size="13" fill="#fff" text-anchor="middle" font-weight="900">⚠️ FATAL ERROR</text>
-                    <text x="140" y="76" font-size="10" fill="#fecaca" text-anchor="middle">5 HORAS SIN GUARDAR · 0 BACKUPS</text>
+                    <text x="140" y="58" font-size="12.5" fill="#fff" text-anchor="middle" font-weight="900">⚠️ FATAL ERROR</text>
+                    <text x="140" y="76" font-size="9.5" fill="#fecaca" text-anchor="middle">5 HORAS SIN CTRL+S · 0 BACKUPS</text>
                     <text x="140" y="92" font-size="14" text-anchor="middle">😭😭😭</text>
                 `},
-                21: { top: 'ATASCO EN EL PLOTTER', art: `
-                    <rect x="75" y="46" width="130" height="44" rx="6" fill="#334155" stroke="#94a3b8"/>
-                    <path d="M95 46 L110 28 L130 42 L155 26 L180 46" fill="#f8fafc"/>
-                    <text x="140" y="73" font-size="11" fill="#ef4444" text-anchor="middle" font-weight="900">PAPER JAM ❌</text>
+                20: { top: 'TODO DIBUJADO EN COLOR · SIN CAPAS', art: `
+                    <rect x="34" y="42" width="24" height="44" rx="4" fill="#ef4444"/>
+                    <rect x="64" y="42" width="24" height="44" rx="4" fill="#eab308"/>
+                    <rect x="94" y="42" width="24" height="44" rx="4" fill="#22c55e"/>
+                    <rect x="124" y="42" width="24" height="44" rx="4" fill="#06b6d4"/>
+                    <text x="208" y="62" font-size="11" fill="#f87171" text-anchor="middle" font-weight="bold">"¡TODO POR</text>
+                    <text x="208" y="78" font-size="11" fill="#f87171" text-anchor="middle" font-weight="bold">CAPAS!"</text>
+                `},
+                21: { top: 'ATASCO EN EL PLOTTER · YO SOLO DI A IMPRIMIR', art: `
+                    <rect x="70" y="46" width="130" height="44" rx="6" fill="#334155" stroke="#94a3b8"/>
+                    <path d="M90 46 L105 28 L125 42 L150 26 L175 46" fill="#f8fafc"/>
+                    <text x="135" y="73" font-size="11" fill="#ef4444" text-anchor="middle" font-weight="900">PAPER JAM ❌</text>
                     <text x="232" y="75" font-size="28" text-anchor="middle">🙌</text>
                 `},
-                22: { top: 'GESTIÓN DE ARCHIVOS', art: `
-                    <rect x="28" y="38" width="224" height="56" rx="8" fill="#1e293b" stroke="#38bdf8"/>
-                    <text x="140" y="62" font-size="11" fill="#fde047" text-anchor="middle" font-weight="800">📁 DEFINITIVO_FINAL_V3</text>
-                    <text x="140" y="80" font-size="11" fill="#38bdf8" text-anchor="middle" font-weight="800">_AHORASI_ESTE_SI_OK.dwg</text>
+                22: { top: 'CARPETA DEFINITIVO_FINAL_V3_AHORASI', art: `
+                    <rect x="26" y="38" width="228" height="56" rx="8" fill="#1e293b" stroke="#38bdf8"/>
+                    <text x="140" y="62" font-size="10.5" fill="#fde047" text-anchor="middle" font-weight="800">📁 DEFINITIVO_FINAL_V3</text>
+                    <text x="140" y="80" font-size="10.5" fill="#38bdf8" text-anchor="middle" font-weight="800">_AHORASI (Cara de póker 😐)</text>
                 `},
-                23: { top: 'PRECISIÓN MILIMÉTRICA', art: `
-                    <line x1="140" y1="30" x2="140" y2="96" stroke="#38bdf8" stroke-width="6"/>
+                23: { top: 'MOVER UN TABIQUE 5 CM TODO EL DÍA', art: `
+                    <line x1="140" y1="30" x2="140" y2="94" stroke="#38bdf8" stroke-width="6"/>
                     <text x="82" y="68" font-size="13" fill="#fde047" text-anchor="middle" font-weight="bold">⬅️ 5 cm</text>
                     <text x="198" y="68" font-size="13" fill="#fde047" text-anchor="middle" font-weight="bold">5 cm ➡️</text>
-                    <text x="140" y="106" font-size="9" fill="#94a3b8" text-anchor="middle">8 HORAS MOVIENDO EL MISMO TABIQUE</text>
+                    <text x="140" y="105" font-size="8.5" fill="#94a3b8" text-anchor="middle">UNA SEMANA ENTERA CON EL MISMO TABIQUE</text>
                 `},
-                31: { top: 'REFLEJO CONDICIONADO', art: `
-                    <rect x="52" y="42" width="74" height="44" rx="8" fill="#334155" stroke="#94a3b8" stroke-width="2"/>
-                    <text x="89" y="69" font-size="15" fill="#fff" text-anchor="middle" font-weight="900">Ctrl</text>
-                    <text x="140" y="69" font-size="18" fill="#10b981" text-anchor="middle" font-weight="bold">+</text>
-                    <rect x="154" y="42" width="74" height="44" rx="8" fill="#10b981"/>
-                    <text x="191" y="69" font-size="18" fill="#0f172a" text-anchor="middle" font-weight="900">S</text>
-                    <text x="140" y="103" font-size="10" fill="#6ee7b7" text-anchor="middle" font-weight="bold">CADA 3 SEGUNDOS 💾</text>
+                24: { top: 'PILAR DESALINEADO · APEAMOS Y LISTO', art: `
+                    <rect x="95" y="30" width="22" height="28" fill="#ef4444"/>
+                    <rect x="75" y="58" width="130" height="10" fill="#94a3b8"/>
+                    <rect x="165" y="68" width="22" height="30" fill="#38bdf8"/>
+                    <text x="140" y="106" font-size="9.5" fill="#fde047" text-anchor="middle" font-weight="bold">"¡APEAMOS Y LISTO!" 🏗️😅</text>
                 `},
-                32: { top: 'DEFORMACIÓN PROFESIONAL', art: `
+                25: { top: 'MÍRALO EN EL CTE O EN LAS NHV', art: `
+                    <rect x="42" y="36" width="76" height="56" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+                    <text x="80" y="62" font-size="12" fill="#38bdf8" text-anchor="middle" font-weight="900">CTE / NHV</text>
+                    <text x="80" y="78" font-size="9" fill="#94a3b8" text-anchor="middle">SIN ABRIR</text>
+                    <text x="195" y="62" font-size="11" fill="#fde047" text-anchor="middle" font-weight="bold">"MÍRATELO TÚ"</text>
+                    <text x="195" y="80" font-size="9.5" fill="#94a3b8" text-anchor="middle">(Le suena de oídas 👂)</text>
+                `},
+                26: { top: '7 SEMANAS PARA LA PLANTA · 0 SECCIONES', art: `
+                    <rect x="34" y="38" width="95" height="52" rx="6" fill="#10b981" opacity="0.25" stroke="#10b981"/>
+                    <text x="81" y="62" font-size="11" fill="#6ee7b7" text-anchor="middle" font-weight="bold">PLANTA</text>
+                    <text x="81" y="78" font-size="9.5" fill="#fff" text-anchor="middle">7 SEMANAS ⏳</text>
+                    <rect x="150" y="38" width="95" height="52" rx="6" fill="#ef4444" opacity="0.25" stroke="#ef4444"/>
+                    <text x="197" y="62" font-size="11" fill="#fca5a5" text-anchor="middle" font-weight="bold">SECCIONES</text>
+                    <text x="197" y="78" font-size="9.5" fill="#fff" text-anchor="middle">0% HECHO ❌</text>
+                `},
+                27: { top: 'EL FAN DE RHINOCEROS', art: `
+                    <text x="80" y="72" font-size="34" text-anchor="middle">🦏</text>
+                    <text x="188" y="60" font-size="12" fill="#38bdf8" text-anchor="middle" font-weight="900">"EN RHINO SALÍA</text>
+                    <text x="188" y="78" font-size="12" fill="#fde047" text-anchor="middle" font-weight="900">EN DOS CLICS" 🖱️🖱️</text>
+                `},
+                28: { top: 'MILIMETRANDO VENTANAS EN MAQUETACIÓN', art: `
+                    <rect x="44" y="34" width="192" height="62" rx="6" fill="#1e293b" stroke="#c084fc"/>
+                    <rect x="54" y="42" width="80" height="44" fill="#312e81" stroke="#a855f7"/>
+                    <rect x="144" y="42" width="80" height="44" fill="#312e81" stroke="#a855f7"/>
+                    <text x="140" y="106" font-size="9" fill="#e9d5ff" text-anchor="middle" font-weight="bold">"NO ME DA LA VIDA PARA MAQUETAR TODO"</text>
+                `},
+                29: { top: '"HOY ME VOY A MI HORA"', art: `
+                    <text x="72" y="70" font-size="16" fill="#6ee7b7" text-anchor="middle" font-weight="900">18:00 🚪</text>
+                    <text x="140" y="70" font-size="16" fill="#94a3b8" text-anchor="middle">➡️</text>
+                    <text x="208" y="70" font-size="16" fill="#f87171" text-anchor="middle" font-weight="900">20:15 💻</text>
+                    <text x="140" y="98" font-size="9.5" fill="#fde047" text-anchor="middle" font-weight="bold">2 HORAS DESPUÉS SIGUE EN LA SILLA</text>
+                `},
+                30: { top: 'HIPNOSIS FRENTE A UNA LÍNEA', art: `
+                    <rect x="48" y="34" width="184" height="58" rx="8" fill="#020617" stroke="#475569"/>
+                    <line x1="75" y1="63" x2="205" y2="63" stroke="#38bdf8" stroke-width="2"/>
+                    <text x="140" y="104" font-size="9.5" fill="#94a3b8" text-anchor="middle" font-weight="bold">👀 20 MINUTOS SIN MOVER EL RATÓN</text>
+                `},
+                31: { top: 'TRAUMA POST-CRASH · CTRL+S', art: `
+                    <rect x="52" y="40" width="74" height="44" rx="8" fill="#334155" stroke="#94a3b8" stroke-width="2"/>
+                    <text x="89" y="67" font-size="15" fill="#fff" text-anchor="middle" font-weight="900">Ctrl</text>
+                    <text x="140" y="67" font-size="18" fill="#10b981" text-anchor="middle" font-weight="bold">+</text>
+                    <rect x="154" y="40" width="74" height="44" rx="8" fill="#10b981"/>
+                    <text x="191" y="67" font-size="18" fill="#0f172a" text-anchor="middle" font-weight="900">S</text>
+                    <text x="140" y="102" font-size="9.5" fill="#6ee7b7" text-anchor="middle" font-weight="bold">CADA 3 SEGUNDOS POR PURO TRAUMA 💾</text>
+                `},
+                32: { top: 'MIDIENDO EL BAR A PALMOS Y A OJO', art: `
                     <rect x="50" y="66" width="180" height="10" rx="3" fill="#d97706"/>
                     <rect x="65" y="76" width="10" height="24" fill="#92400e"/>
                     <rect x="205" y="76" width="10" height="24" fill="#92400e"/>
                     <text x="140" y="54" font-size="24" text-anchor="middle">🖐️📏🖐️</text>
-                    <text x="140" y="34" font-size="10" fill="#fde047" text-anchor="middle" font-weight="bold">"ESTA BARRA MIDE 1,12m A PALMOS"</text>
+                    <text x="140" y="34" font-size="9.5" fill="#fde047" text-anchor="middle" font-weight="bold">"ALTURA LIBRE: 2,45m A OJO"</text>
                 `},
-                33: { top: 'NAVEGADOR COLAPSADO', art: `
+                33: { top: '47 PESTAÑAS DE CHROME ABIERTAS', art: `
                     <rect x="34" y="36" width="212" height="60" rx="8" fill="#1e293b" stroke="#64748b"/>
                     <rect x="42" y="42" width="196" height="14" rx="3" fill="#ef4444"/>
-                    <text x="140" y="52" font-size="9" fill="#fff" text-anchor="middle" font-weight="bold">47 PESTAÑAS ABIERTAS · RAM 99%</text>
-                    <text x="140" y="78" font-size="11" fill="#e2e8f0" text-anchor="middle">🪜 "Escaleras de madera Pinterest"</text>
+                    <text x="140" y="52" font-size="9" fill="#fff" text-anchor="middle" font-weight="bold">47 PESTAÑAS · CHROME ECHANDO HUMO 🔥</text>
+                    <text x="140" y="78" font-size="10.5" fill="#e2e8f0" text-anchor="middle">🪜 "Referencias escaleras de madera"</text>
                 `},
-                37: { top: 'MODO CONCENTRACIÓN FINGIDA', art: `
-                    <text x="140" y="68" font-size="40" text-anchor="middle">🎧</text>
-                    <text x="140" y="96" font-size="10" fill="#a5b4fc" text-anchor="middle" font-weight="bold">MÚSICA: OFF · ANTI-CHARLAS: ON 🔇</text>
+                34: { top: 'EVOLUCIÓN DEL ARCHIVO DE ENTREGA', art: `
+                    <text x="140" y="45" font-size="9.5" fill="#94a3b8" text-anchor="middle">1. ENTREGA_FINAL</text>
+                    <text x="140" y="66" font-size="10" fill="#fde047" text-anchor="middle" font-weight="bold">2. ENTREGA_FINAL_BUENA</text>
+                    <text x="140" y="88" font-size="10.5" fill="#10b981" text-anchor="middle" font-weight="900">3. ENTREGA_DEFINITIVA_ESTA_SI ✅</text>
                 `},
-                38: { top: 'TRUCO DEL RENDER NOCTURNO', art: `
-                    <rect x="40" y="34" width="200" height="64" rx="8" fill="#090d16" stroke="#f59e0b"/>
+                35: { top: 'CROQUIS DEL JEFE = ENCEFALOGRAMA PLANO', art: `
+                    <rect x="42" y="36" width="130" height="58" rx="6" fill="#f8fafc"/>
+                    <path d="M52 66 Q65 40 78 68 T108 55 Q122 85 138 60 T162 66" stroke="#0f172a" stroke-width="2.5" fill="none"/>
+                    <text x="215" y="68" font-size="30" text-anchor="middle">🙂👍</text>
+                    <text x="215" y="92" font-size="9" fill="#fde047" text-anchor="middle" font-weight="bold">"CLARÍSIMO"</text>
+                `},
+                36: { top: 'BÚSQUEDA DEL LÁPIZ ROBADO', art: `
+                    <text x="80" y="72" font-size="34" text-anchor="middle">🔍😤</text>
+                    <text x="188" y="62" font-size="12" fill="#fde047" text-anchor="middle" font-weight="900">"¿DÓNDE ESTÁ</text>
+                    <text x="188" y="80" font-size="12" fill="#fde047" text-anchor="middle" font-weight="900">MI LÁPIZ?" ✏️</text>
+                `},
+                37: { top: 'AURICULARES SIN MÚSICA (MODO INVISIBLE)', art: `
+                    <text x="140" y="68" font-size="38" text-anchor="middle">🎧</text>
+                    <text x="140" y="96" font-size="9.5" fill="#a5b4fc" text-anchor="middle" font-weight="bold">SPOTIFY: PAUSADO · ANTI-CHARLAS: ON 🔇</text>
+                `},
+                38: { top: 'RENDER NOCTURNO CON LUCES CÁLIDAS', art: `
+                    <rect x="40" y="34" width="200" height="62" rx="8" fill="#090d16" stroke="#f59e0b"/>
                     <rect x="95" y="48" width="90" height="44" fill="#1e293b"/>
                     <rect x="108" y="56" width="18" height="14" fill="#fbbf24"/>
                     <rect x="154" y="56" width="18" height="14" fill="#fbbf24"/>
                     <text x="215" y="52" font-size="18" text-anchor="middle">🌙</text>
-                    <text x="140" y="106" font-size="9" fill="#fde047" text-anchor="middle">HORMIGÓN TRISTE + LUCES CÁLIDAS = ✨</text>
+                    <text x="140" y="105" font-size="8.5" fill="#fde047" text-anchor="middle">BLOQUE HORMIGÓN TRISTE + LUZ CÁLIDA ✨</text>
                 `},
-                40: { top: 'CLÁSICO DEL CORREO ELECTRÓNICO', art: `
-                    <text x="90" y="72" font-size="36" text-anchor="middle">📨💨</text>
-                    <text x="190" y="64" font-size="12" fill="#f87171" text-anchor="middle" font-weight="bold">"TE ADJUNTO..."</text>
-                    <text x="190" y="82" font-size="11" fill="#94a3b8" text-anchor="middle">(0 archivos adjuntos 📎❌)</text>
+                39: { top: 'LOS MISMOS ESCALAS DESDE HACE 5 AÑOS', art: `
+                    <text x="72" y="72" font-size="30" text-anchor="middle">👵👴</text>
+                    <text x="140" y="72" font-size="30" text-anchor="middle">🚶‍♀️</text>
+                    <text x="208" y="72" font-size="30" text-anchor="middle">🐕</text>
+                    <text x="140" y="100" font-size="9.5" fill="#6ee7b7" text-anchor="middle" font-weight="bold">EN TODAS LAS SECCIONES DESDE 2021</text>
+                `},
+                40: { top: 'CORREO ENVIADO SIN EL ADJUNTO', art: `
+                    <text x="85" y="72" font-size="34" text-anchor="middle">📨💨</text>
+                    <text x="190" y="62" font-size="11.5" fill="#f87171" text-anchor="middle" font-weight="bold">"TE ADJUNTO..."</text>
+                    <text x="190" y="80" font-size="10.5" fill="#94a3b8" text-anchor="middle">(0 archivos adjuntos 📎❌)</text>
+                `},
+                41: { top: 'MESA SEPULTADA EN POST-ITS AMARILLOS', art: `
+                    <rect x="44" y="38" width="44" height="44" fill="#fde047" transform="rotate(-6 66 60)"/>
+                    <rect x="96" y="40" width="44" height="44" fill="#facc15" transform="rotate(4 118 62)"/>
+                    <rect x="148" y="38" width="44" height="44" fill="#fde047" transform="rotate(-3 170 60)"/>
+                    <rect x="196" y="42" width="44" height="44" fill="#eab308" transform="rotate(7 218 64)"/>
+                    <text x="140" y="102" font-size="9.5" fill="#fef08a" text-anchor="middle" font-weight="bold">NOTAS JEROGLÍFICAS DE HACE 3 MESES 📝</text>
+                `},
+                42: { top: 'CUADRAR ESCALA EN ESPACIO PAPEL A OJO', art: `
+                    <rect x="44" y="36" width="120" height="58" rx="4" fill="#f8fafc" stroke="#38bdf8" stroke-width="2"/>
+                    <rect x="64" y="48" width="60" height="34" fill="none" stroke="#ef4444" stroke-dasharray="3 2"/>
+                    <text x="212" y="68" font-size="30" text-anchor="middle">🧐📏</text>
+                    <text x="212" y="92" font-size="9" fill="#fde047" text-anchor="middle" font-weight="bold">1:100 A OJO</text>
+                `},
+                43: { top: 'DEBATE DE 30 MIN · GROSOR LÍNEA PROYECCIÓN', art: `
+                    <line x1="48" y1="48" x2="155" y2="48" stroke="#38bdf8" stroke-width="1.5"/>
+                    <text x="188" y="51" font-size="10" fill="#38bdf8" font-weight="bold">0.13 mm</text>
+                    <line x1="48" y1="74" x2="155" y2="74" stroke="#f59e0b" stroke-width="3.5"/>
+                    <text x="188" y="77" font-size="10" fill="#f59e0b" font-weight="bold">0.18 mm</text>
+                    <text x="140" y="102" font-size="9.5" fill="#fca5a5" text-anchor="middle" font-weight="bold">🗣️ MEDIA HORA DE DISCUSIÓN INTENSA</text>
+                `},
+                44: { top: 'ZOOM INFINITO A UN DETALLE DE 2 MM', art: `
+                    <circle cx="92" cy="64" r="26" fill="#1e293b" stroke="#38bdf8" stroke-width="3"/>
+                    <text x="92" y="69" font-size="11" fill="#38bdf8" text-anchor="middle" font-weight="900">10000%</text>
+                    <text x="195" y="62" font-size="11" fill="#fde047" text-anchor="middle" font-weight="bold">EN EL PLANO:</text>
+                    <text x="195" y="80" font-size="12" fill="#fff" text-anchor="middle" font-weight="900">2 MILÍMETROS 🔍</text>
+                `},
+                45: { top: '"VOY AL BAÑO" (10 MIN CON EL MÓVIL)', art: `
+                    <text x="78" y="72" font-size="34" text-anchor="middle">🚽📱</text>
+                    <text x="188" y="62" font-size="12" fill="#38bdf8" text-anchor="middle" font-weight="900">10 MINUTOS</text>
+                    <text x="188" y="80" font-size="10" fill="#e2e8f0" text-anchor="middle">ESCONDIDO MIRANDO REDES</text>
+                `},
+                46: { top: 'CORREO CON ASUNTO: "CAMBIOS"', art: `
+                    <rect x="44" y="38" width="192" height="54" rx="8" fill="#7f1d1d" stroke="#ef4444" stroke-width="2"/>
+                    <text x="140" y="60" font-size="11.5" fill="#fff" text-anchor="middle" font-weight="900">📩 ASUNTO: CAMBIOS</text>
+                    <text x="140" y="80" font-size="11" fill="#fecaca" text-anchor="middle">😮‍💨 *SUSPIRO COLECTIVO*</text>
                 `},
                 47: { top: 'PREMIO · EL SEÑOR/A DE LOS RENDERS', art: `
-                    <text x="80" y="72" font-size="34" text-anchor="middle">🛫🔥</text>
-                    <text x="185" y="62" font-size="12" fill="#c084fc" text-anchor="middle" font-weight="900">GPU AL 100%</text>
-                    <text x="185" y="80" font-size="10" fill="#e2e8f0" text-anchor="middle">"FALTA POSTPO EN PS"</text>
+                    <text x="76" y="72" font-size="34" text-anchor="middle">🛫🔥</text>
+                    <text x="185" y="60" font-size="11.5" fill="#c084fc" text-anchor="middle" font-weight="900">V-RAY / LUMION</text>
+                    <text x="185" y="78" font-size="9.5" fill="#e2e8f0" text-anchor="middle">"FALTA POSTPO EN PS"</text>
+                `},
+                48: { top: 'PREMIO · EL PURISTA DEL DETALLE', art: `
+                    <rect x="42" y="38" width="84" height="52" rx="6" fill="#1e293b" stroke="#38bdf8"/>
+                    <path d="M52 55 L95 55 L95 75 L115 75" stroke="#38bdf8" stroke-width="3" fill="none"/>
+                    <text x="195" y="60" font-size="11" fill="#fde047" text-anchor="middle" font-weight="bold">3 DÍAS CON UN</text>
+                    <text x="195" y="78" font-size="11" fill="#38bdf8" text-anchor="middle" font-weight="900">VIERTEAGUAS 📐</text>
+                `},
+                49: { top: 'PREMIO · EL COLECCIONISTA DE CAPAS', art: `
+                    <rect x="38" y="34" width="204" height="62" rx="6" fill="#1e293b" stroke="#f59e0b"/>
+                    <text x="140" y="54" font-size="9.5" fill="#fde047" text-anchor="middle" font-weight="bold">Capa 1 · Capa 1 copia</text>
+                    <text x="140" y="70" font-size="9.5" fill="#f87171" text-anchor="middle" font-weight="bold">No borrar · Provisional</text>
+                    <text x="140" y="86" font-size="9" fill="#94a3b8" text-anchor="middle">(400 CAPAS EN AUTOCAD)</text>
+                `},
+                50: { top: 'PREMIO · "YO LO HAGO EN BIM"', art: `
+                    <text x="76" y="72" font-size="32" text-anchor="middle">⛪💻</text>
+                    <text x="186" y="60" font-size="12" fill="#38bdf8" text-anchor="middle" font-weight="900">REVIT RELIGIÓN</text>
+                    <text x="186" y="78" font-size="9.5" fill="#e2e8f0" text-anchor="middle">MIRA POR ENCIMA AL CAD 😏</text>
+                `},
+                51: { top: 'PREMIO · EL/LA SUPERVIVIENTE', art: `
+                    <text x="76" y="72" font-size="34" text-anchor="middle">🦸‍♂️🖨️</text>
+                    <text x="186" y="60" font-size="11.5" fill="#10b981" text-anchor="middle" font-weight="900">SABE TODO</text>
+                    <text x="186" y="78" font-size="9.5" fill="#e2e8f0" text-anchor="middle">Y ARREGLA LA IMPRESORA</text>
                 `},
                 52: { top: 'PREMIO · MINIMALISTA EXTREMO', art: `
                     <rect x="40" y="36" width="200" height="58" rx="8" fill="#09090b" stroke="#52525b"/>
-                    <text x="90" y="72" font-size="30" text-anchor="middle">🕶️🖤</text>
-                    <text x="175" y="62" font-size="10" fill="#e4e4e7" text-anchor="middle" font-weight="bold">100% NEGRO</text>
-                    <text x="175" y="78" font-size="9" fill="#a1a1aa" text-anchor="middle">HORMIGÓN + ACERO</text>
+                    <text x="88" y="72" font-size="30" text-anchor="middle">🕶️🖤</text>
+                    <text x="176" y="60" font-size="10.5" fill="#e4e4e7" text-anchor="middle" font-weight="bold">GAFAS PASTA REDONDAS</text>
+                    <text x="176" y="78" font-size="9" fill="#a1a1aa" text-anchor="middle">HORMIGÓN + ACERO NEGRO</text>
                 `},
-                53: { top: 'PREMIO · DE LOS CONCURSOS', art: `
-                    <text x="75" y="72" font-size="34" text-anchor="middle">☕☕☕</text>
-                    <text x="185" y="62" font-size="12" fill="#fbbf24" text-anchor="middle" font-weight="900">03:45 AM</text>
-                    <text x="185" y="80" font-size="10" fill="#e2e8f0" text-anchor="middle">DIAGRAMAS + CAFEÍNA</text>
+                53: { top: 'PREMIO · EL/LA DE LOS CONCURSOS', art: `
+                    <text x="74" y="72" font-size="32" text-anchor="middle">☕☕☕</text>
+                    <text x="186" y="60" font-size="11.5" fill="#fbbf24" text-anchor="middle" font-weight="900">DUERME BAJO MESA</text>
+                    <text x="186" y="78" font-size="9.5" fill="#e2e8f0" text-anchor="middle">SOLO HABLA EN DIAGRAMAS</text>
                 `},
                 54: { top: 'PREMIO · JEFE/A "UN PAR DE COSITAS"', art: `
-                    <text x="80" y="70" font-size="18" fill="#ef4444" text-anchor="middle" font-weight="900">18:55 ➔ 22:00</text>
-                    <text x="205" y="72" font-size="32" text-anchor="middle">🧛‍♂️💼</text>
-                    <text x="140" y="98" font-size="10" fill="#fca5a5" text-anchor="middle" font-weight="bold">"SOLO ES CAMBIAR UNA TONTERÍA"</text>
+                    <text x="80" y="68" font-size="17" fill="#ef4444" text-anchor="middle" font-weight="900">18:55 ➔ 22:00</text>
+                    <text x="206" y="72" font-size="32" text-anchor="middle">🧛‍♂️💼</text>
+                    <text x="140" y="98" font-size="9.5" fill="#fca5a5" text-anchor="middle" font-weight="bold">"SOLO ES CAMBIAR UNA TONTERÍA"</text>
                 `},
-                60: { top: 'PREMIO · ARTESANO DE MAQUETAS', art: `
-                    <text x="85" y="72" font-size="34" text-anchor="middle">🔪🩹</text>
-                    <text x="190" y="62" font-size="12" fill="#34d399" text-anchor="middle" font-weight="900">CARTÓN PLUMA</text>
-                    <text x="190" y="80" font-size="10" fill="#e2e8f0" text-anchor="middle">+ LOCTITE EN LOS DEDOS</text>
+                55: { top: 'PREMIO · EL/LA NORMATIVO/A', art: `
+                    <text x="76" y="72" font-size="32" text-anchor="middle">📕🚫</text>
+                    <text x="186" y="60" font-size="11" fill="#f87171" text-anchor="middle" font-weight="900">"NO CUMPLE CTE</text>
+                    <text x="186" y="78" font-size="10" fill="#fde047" text-anchor="middle" font-weight="bold">NI INCENDIOS"</text>
                 `},
-                62: { top: 'PREMIO · DESAPARECIDO DE LOS VIERNES', art: `
-                    <text x="75" y="72" font-size="34" text-anchor="middle">🪑💨</text>
-                    <text x="185" y="62" font-size="13" fill="#38bdf8" text-anchor="middle" font-weight="900">VIERNES 14:00</text>
-                    <text x="185" y="80" font-size="10" fill="#e2e8f0" text-anchor="middle">MODO AVIÓN ACTIVADO ✈️</text>
+                56: { top: 'PREMIO · COMERCIAL ENCUBIERTO/A', art: `
+                    <text x="76" y="72" font-size="32" text-anchor="middle">📞🌈</text>
+                    <text x="186" y="60" font-size="11" fill="#c084fc" text-anchor="middle" font-weight="900">0 LÍNEAS DESDE 2018</text>
+                    <text x="186" y="78" font-size="9.5" fill="#e2e8f0" text-anchor="middle">VENDIENDO HUMO DE COLORES</text>
+                `},
+                57: { top: 'PREMIO · DEL "CTRL + Z" INFINITO', art: `
+                    <rect x="44" y="40" width="90" height="44" rx="8" fill="#6366f1"/>
+                    <text x="89" y="67" font-size="14" fill="#fff" text-anchor="middle" font-weight="900">Ctrl + Z</text>
+                    <text x="195" y="60" font-size="11" fill="#fde047" text-anchor="middle" font-weight="bold">PROBAR AL AZAR</text>
+                    <text x="195" y="78" font-size="10" fill="#e2e8f0" text-anchor="middle">Y DESHACER ↩️↩️↩️</text>
+                `},
+                58: { top: 'PREMIO · INGENIERO/A FRUSTRADO/A', art: `
+                    <text x="76" y="72" font-size="32" text-anchor="middle">🏗️🧮</text>
+                    <text x="186" y="60" font-size="11" fill="#38bdf8" text-anchor="middle" font-weight="900">CALCULA VIGAS A OJO</text>
+                    <text x="186" y="78" font-size="9.5" fill="#e2e8f0" text-anchor="middle">SIN QUE NADIE SE LO PIDA</text>
+                `},
+                59: { top: 'PREMIO · REY/REINA DEL INDESIGN', art: `
+                    <text x="76" y="72" font-size="32" text-anchor="middle">👑📖</text>
+                    <text x="186" y="60" font-size="11" fill="#fbbf24" text-anchor="middle" font-weight="900">DOSSIER DE PRITZKER</text>
+                    <text x="186" y="78" font-size="9.5" fill="#e2e8f0" text-anchor="middle">(Aunque el proyecto sea flojo ✨)</text>
+                `},
+                60: { top: 'PREMIO · ARTESANO/A DE MAQUETAS', art: `
+                    <text x="80" y="72" font-size="34" text-anchor="middle">🔪🩹</text>
+                    <text x="188" y="60" font-size="11.5" fill="#34d399" text-anchor="middle" font-weight="900">DEDOS CON PEGAMENTO</text>
+                    <text x="188" y="78" font-size="9.5" fill="#e2e8f0" text-anchor="middle">Y CORTES DE CÚTER EN PULGAR</text>
+                `},
+                61: { top: 'PREMIO · OPTIMISTA CRÓNICO/A', art: `
+                    <text x="78" y="68" font-size="16" fill="#6ee7b7" text-anchor="middle" font-weight="900">17:00 😊</text>
+                    <text x="140" y="68" font-size="15" fill="#94a3b8" text-anchor="middle">➡️</text>
+                    <text x="204" y="68" font-size="16" fill="#f87171" text-anchor="middle" font-weight="900">23:00 🪟</text>
+                    <text x="140" y="98" font-size="9" fill="#fde047" text-anchor="middle" font-weight="bold">"EN UN RATITO ESTÁ" · SIGUE CON CARPINTERÍAS</text>
+                `},
+                62: { top: 'PREMIO · DESAPARECIDO/A DE LOS VIERNES', art: `
+                    <text x="74" y="72" font-size="34" text-anchor="middle">🪑💨</text>
+                    <text x="186" y="60" font-size="12.5" fill="#38bdf8" text-anchor="middle" font-weight="900">VIERNES 14:00</text>
+                    <text x="186" y="78" font-size="9.5" fill="#e2e8f0" text-anchor="middle">SILLA VACÍA + MODO AVIÓN ✈️</text>
+                `},
+                63: { top: 'PREMIO · CRÍTICO/A DE ARQUITECTURA', art: `
+                    <text x="76" y="72" font-size="32" text-anchor="middle">🍱🧐</text>
+                    <text x="186" y="60" font-size="10.5" fill="#f87171" text-anchor="middle" font-weight="900">DESTROZA A HERZOG</text>
+                    <text x="186" y="78" font-size="9.5" fill="#e2e8f0" text-anchor="middle">MIENTRAS COME DE TÁPER</text>
+                `},
+                64: { top: 'PREMIO · SABOTEADOR/A DE PLOTTERS', art: `
+                    <text x="76" y="72" font-size="32" text-anchor="middle">🖨️💥</text>
+                    <text x="186" y="60" font-size="11" fill="#ef4444" text-anchor="middle" font-weight="900">TOCA IMPRIMIR =</text>
+                    <text x="186" y="78" font-size="9.5" fill="#fde047" text-anchor="middle">SIN TINTA, PAPEL NI CABEZALES</text>
                 `},
                 65: { top: 'PREMIO · EXCUSAS INFORMÁTICAS', art: `
-                    <text x="75" y="72" font-size="34" text-anchor="middle">🐌💻</text>
-                    <text x="185" y="62" font-size="11" fill="#fde047" text-anchor="middle" font-weight="900">"VA LENTÍSIMO HOY"</text>
-                    <text x="185" y="80" font-size="10" fill="#94a3b8" text-anchor="middle">(Mirando pisos en Idealista 🏠)</text>
+                    <text x="74" y="72" font-size="34" text-anchor="middle">🐌💻</text>
+                    <text x="186" y="60" font-size="11" fill="#fde047" text-anchor="middle" font-weight="900">"VA LENTÍSIMO HOY"</text>
+                    <text x="186" y="78" font-size="9.5" fill="#94a3b8" text-anchor="middle">(1h mirando pisos en Idealista 🏠)</text>
                 `},
                 66: { top: 'PREMIO · AMANTE DEL PAPEL VEGETAL', art: `
-                    <text x="80" y="72" font-size="34" text-anchor="middle">📜✏️</text>
-                    <text x="185" y="62" font-size="12" fill="#f59e0b" text-anchor="middle" font-weight="900">45 ROLLOS / MES</text>
-                    <text x="185" y="80" font-size="10" fill="#e2e8f0" text-anchor="middle">CROQUIS SOBRE CROQUIS</text>
+                    <text x="78" y="72" font-size="34" text-anchor="middle">📜✏️</text>
+                    <text x="186" y="60" font-size="11.5" fill="#f59e0b" text-anchor="middle" font-weight="900">GASTA MÁS CROQUIS</text>
+                    <text x="186" y="78" font-size="9.5" fill="#e2e8f0" text-anchor="middle">QUE TODO EL ESTUDIO EN UN MES</text>
                 `}
             };
 
-            const fallbackByBlock = {
-                1: {
-                    top: 'DESPACHO DEL JEFE · MODO DIRECCIÓN',
-                    art: `<text x="75" y="72" font-size="34" text-anchor="middle">👔📢</text>
-                          <text x="185" y="62" font-size="12" fill="#fbbf24" text-anchor="middle" font-weight="900">ORDEN DEL JEFE</text>
-                          <text x="185" y="80" font-size="10" fill="#e2e8f0" text-anchor="middle">"¡PARA AYER SI PUEDE SER!"</text>`
-                },
-                2: {
-                    top: 'CHARLA DE MESA EN EL ESTUDIO',
-                    art: `<text x="75" y="72" font-size="34" text-anchor="middle">📐💬</text>
-                          <text x="185" y="62" font-size="12" fill="#38bdf8" text-anchor="middle" font-weight="900">DRAMA DE ESTUDIO</text>
-                          <text x="185" y="80" font-size="10" fill="#e2e8f0" text-anchor="middle">ENTRE PLANOS Y CAFÉS ☕</text>`
-                },
-                3: {
-                    top: 'SUPERVIVENCIA DIARIA EN EL ESTUDIO',
-                    art: `<text x="75" y="72" font-size="34" text-anchor="middle">🖥️😵</text>
-                          <text x="185" y="62" font-size="12" fill="#34d399" text-anchor="middle" font-weight="900">MOMENTO CANÓNICO</text>
-                          <text x="185" y="80" font-size="10" fill="#e2e8f0" text-anchor="middle">100% REALIDAD ARQUITECTÓNICA</text>`
-                },
-                4: {
-                    top: 'GALA DE PREMIOS · ARQUETIPO DE ESTUDIO',
-                    art: `<text x="75" y="72" font-size="34" text-anchor="middle">🏆🎖️</text>
-                          <text x="185" y="62" font-size="12" fill="#c084fc" text-anchor="middle" font-weight="900">PREMIO DE NAVIDAD</text>
-                          <text x="185" y="80" font-size="10" fill="#e2e8f0" text-anchor="middle">¿QUIÉN SE LLEVA EL TROFEO?</text>`
-                }
-            };
-
-            const scene = scenes[id] || fallbackByBlock[block] || fallbackByBlock[1];
+            const scene = scenes[id] || scenes[1];
 
             return `
                 <svg viewBox="0 0 280 112" class="w-full h-28 sm:h-32 block" xmlns="http://www.w3.org/2000/svg">
