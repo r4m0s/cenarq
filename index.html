@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es" class="dark">
+<html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -13,538 +13,573 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@700;800&display=swap" rel="stylesheet">
     
-    <!-- PeerJS para conexión P2P sin servidores propios (WebRTC) -->
-    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <!-- MQTT.js sobre WebSocket Seguro (WSS) para sincronización instantánea entre móviles sin servidor propio -->
+    <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
     
     <!-- QRCodeJS para generar código QR instantáneo de la sala -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                        display: ['Space Grotesk', 'sans-serif'],
-                    },
-                    colors: {
-                        brand: {
-                            dark: '#0B0F19',
-                            card: '#131A2B',
-                            surface: '#1C253B',
-                            purple: '#7C3AED',
-                            pink: '#EC4899',
-                            cyan: '#06B6D4',
-                            amber: '#F59E0B',
-                            emerald: '#10B981'
-                        }
-                    }
-                }
-            }
-        }
-    </script>
-
     <style>
         body {
-            background-color: #0B0F19;
-            color: #F8FAFC;
-            -webkit-tap-highlight-color: transparent;
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at top left, #1e1b4b, #0f172a 55%, #020617 100%);
+            color: #f8fafc;
+            min-height: 100vh;
             overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+        h1, h2, .font-display {
+            font-family: 'Space Grotesk', sans-serif;
         }
         .glass-card {
-            background: rgba(19, 26, 43, 0.88);
-            backdrop-filter: blur(14px);
-            -webkit-backdrop-filter: blur(14px);
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(30, 41, 59, 0.72);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.5);
         }
-        .gradient-text {
-            background: linear-gradient(135deg, #A78BFA 0%, #F472B6 50%, #38BDF8 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
+        .player-chip {
+            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
         }
-        .btn-primary {
-            background: linear-gradient(135deg, #7C3AED 0%, #EC4899 100%);
-            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        .player-chip:active {
+            transform: scale(0.95);
         }
-        .btn-primary:active {
-            transform: scale(0.97);
+        .player-chip.selected {
+            background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+            border-color: #e9d5ff;
+            box-shadow: 0 0 20px rgba(168, 85, 247, 0.45);
+            transform: translateY(-2px);
         }
-        .player-select-card {
-            transition: all 0.15s ease;
+        @keyframes pulse-ring {
+            0% { transform: scale(0.9); opacity: 0.7; }
+            70% { transform: scale(1.25); opacity: 0; }
+            100% { transform: scale(1.25); opacity: 0; }
         }
-        .player-select-card.selected {
-            border-color: #EC4899;
-            background: rgba(236, 72, 153, 0.16);
-            box-shadow: 0 0 18px rgba(236, 72, 153, 0.25);
+        .animate-pulse-ring::before {
+            content: '';
+            position: absolute;
+            inset: -6px;
+            border-radius: 9999px;
+            border: 2px solid #818cf8;
+            animation: pulse-ring 2s infinite;
         }
-        @keyframes pulseSlow {
-            0%, 100% { opacity: 1; transform: scale(1); }
-            50% { opacity: 0.78; transform: scale(1.03); }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
         }
-        .animate-pulse-slow {
-            animation: pulseSlow 2.4s infinite ease-in-out;
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.4);
+            border-radius: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(99, 102, 241, 0.5);
+            border-radius: 8px;
         }
     </style>
 </head>
-<body class="min-h-screen flex flex-col justify-between selection:bg-pink-500 selection:text-white">
+<body class="antialiased selection:bg-indigo-500 selection:text-white flex flex-col justify-between">
+
+    <!-- Notificación Toast Flotante -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-11/12 max-w-md pointer-events-none flex flex-col gap-2"></div>
 
     <!-- Barra Superior -->
-    <header class="w-full px-4 py-3 border-b border-white/10 bg-brand-dark/90 backdrop-blur-md sticky top-0 z-40">
-        <div class="max-w-3xl mx-auto flex items-center justify-between">
-            <div class="flex items-center gap-2.5">
-                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-purple to-brand-pink flex items-center justify-center text-lg shadow-lg">
-                    📐
-                </div>
-                <div>
-                    <h1 class="font-display font-bold text-base sm:text-lg leading-tight tracking-tight">
-                        ¿Quién Dijo Qué?
-                    </h1>
-                    <p class="text-[11px] text-gray-400">Edición Estudios de Arquitectura</p>
-                </div>
+    <header class="w-full max-w-4xl mx-auto px-4 pt-5 pb-2 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500 via-purple-500 to-amber-500 flex items-center justify-center shadow-lg shadow-indigo-500/30 text-xl">
+                🏛️
             </div>
-            <div id="header-room-badge" class="hidden items-center gap-2 px-3 py-1 rounded-full bg-brand-surface border border-white/10 text-xs font-semibold">
-                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span>Sala: <strong id="header-room-code" class="text-brand-cyan tracking-widest">----</strong></span>
+            <div>
+                <span class="font-display font-extrabold text-lg tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white to-indigo-200 block leading-none">
+                    ¿Quién Dijo Qué?
+                </span>
+                <span class="text-[11px] font-medium text-amber-300/90 tracking-wide">Edición Navidad · Estudios de Arquitectura</span>
             </div>
+        </div>
+        <div id="header-room-badge" class="hidden items-center gap-2 bg-slate-800/90 border border-slate-700 px-3 py-1.5 rounded-full text-xs font-semibold text-indigo-300">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            Sala: <span id="header-room-code" class="text-white font-mono tracking-wider">----</span>
         </div>
     </header>
 
-    <!-- Notificaciones Flotantes (Toast) -->
-    <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
-
     <!-- Contenedor Principal -->
-    <main class="flex-1 w-full max-w-3xl mx-auto px-4 py-6 flex flex-col justify-center">
+    <main class="w-full max-w-4xl mx-auto px-4 py-4 flex-1 flex flex-col justify-center">
 
-        <!-- ========================================================= -->
-        <!-- VISTA 1: INICIO (UNIRSE COMO JUGADOR O CREAR COMO HOST)   -->
-        <!-- ========================================================= -->
+        <!-- ===================================================================
+             VISTA 1: INICIO (UNIRSE COMO JUGADOR O CREAR SALA COMO ANFITRIÓN)
+        ==================================================================== -->
         <section id="view-home" class="space-y-6">
-            <div class="text-center space-y-2">
-                <span class="inline-block px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-bold tracking-wide uppercase">
-                    🎄 Cena de Navidad Arquitectura
+            <div class="text-center space-y-2 max-w-lg mx-auto">
+                <span class="inline-block px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-semibold">
+                    🎄 Cena de Navidad · Estudios de Arquitectura
                 </span>
-                <h2 class="font-display text-3xl sm:text-4xl font-extrabold tracking-tight">
-                    Atribuye cada <span class="gradient-text">frase mítica</span> al culpable
-                </h2>
-                <p class="text-sm text-gray-400 max-w-lg mx-auto">
-                    66 frases y arquetipos reales del estudio. 20 segundos sincronizados por ronda. Solo el anfitrión verá los resultados al final.
+                <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
+                    ¿De qué estudio o jefe salió esta frase?
+                </h1>
+                <p class="text-slate-300 text-sm sm:text-base">
+                    66 frases míticas de estudio y obra clasificadas en 4 bloques temáticos. 20 segundos sincronizados en todos los móviles.
                 </p>
             </div>
 
-            <!-- Tarjeta: Unirse como Jugador -->
-            <div class="glass-card rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
-                <div class="flex items-center justify-between">
-                    <h3 class="font-display text-lg font-bold flex items-center gap-2">
-                        <span>📱</span> Unirse con tu móvil
-                    </h3>
-                    <span class="text-xs text-gray-400">Jugadores</span>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                        <label class="block text-xs font-semibold text-gray-300 mb-1">Código de Sala</label>
-                        <input id="input-room-code" type="text" maxlength="4" placeholder="Ej: ARQ4"
-                            class="w-full px-3.5 py-2.5 rounded-xl bg-brand-dark border border-white/15 text-white font-display font-bold uppercase tracking-widest text-center focus:outline-none focus:border-brand-pink">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-3xl mx-auto">
+                <!-- Tarjeta Unirse como Jugador -->
+                <div class="glass-card rounded-3xl p-6 space-y-4 border-t-2 border-indigo-500/40">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-2xl bg-indigo-500/20 text-indigo-300 flex items-center justify-center text-xl">📱</div>
+                        <div>
+                            <h2 class="text-xl font-bold text-white">Unirse a una Sala</h2>
+                            <p class="text-xs text-slate-400">Para arquitectos, jefes y equipo desde su móvil</p>
+                        </div>
                     </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-gray-300 mb-1">Tu Nombre</label>
-                        <input id="input-player-name" type="text" maxlength="20" placeholder="Ej: Laura"
-                            class="w-full px-3.5 py-2.5 rounded-xl bg-brand-dark border border-white/15 text-white text-sm focus:outline-none focus:border-brand-pink">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-gray-300 mb-1">Estudio de Arquitectura</label>
-                        <input id="input-player-studio" type="text" maxlength="26" placeholder="Ej: Estudio Norte"
-                            class="w-full px-3.5 py-2.5 rounded-xl bg-brand-dark border border-white/15 text-white text-sm focus:outline-none focus:border-brand-cyan">
-                    </div>
-                </div>
 
-                <div>
-                    <label class="block text-xs font-semibold text-gray-300 mb-2">Elige tu Avatar</label>
-                    <div id="player-avatar-grid" class="grid grid-cols-8 gap-1.5 sm:gap-2"></div>
-                </div>
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Código de Sala</label>
+                            <input id="input-room-code" type="text" maxlength="6" placeholder="Ej: ARQ24"
+                                class="w-full bg-slate-900/90 border border-slate-700 focus:border-indigo-500 rounded-xl px-4 py-3 text-center font-mono text-xl font-bold tracking-widest uppercase text-white placeholder-slate-600 focus:outline-none">
+                        </div>
 
-                <button id="btn-join-room" class="w-full btn-primary py-3.5 rounded-xl font-bold text-white shadow-lg shadow-pink-500/25 text-base cursor-pointer">
-                    Entrar a la Sala
-                </button>
-            </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Tu Nombre</label>
+                                <input id="input-player-name" type="text" maxlength="20" placeholder="Ej: Carlos"
+                                    class="w-full bg-slate-900/90 border border-slate-700 focus:border-indigo-500 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 focus:outline-none text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-amber-300/90 mb-1">Estudio de Arquitectura</label>
+                                <input id="input-player-studio" type="text" maxlength="26" placeholder="Ej: Estudio Norte"
+                                    class="w-full bg-slate-900/90 border border-slate-700 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 focus:outline-none text-sm">
+                            </div>
+                        </div>
 
-            <!-- Divisor -->
-            <div class="relative flex py-1 items-center">
-                <div class="flex-grow border-t border-white/10"></div>
-                <span class="flex-shrink mx-4 text-xs font-semibold uppercase tracking-wider text-gray-500">O organiza la partida</span>
-                <div class="flex-grow border-t border-white/10"></div>
-            </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Elige tu Avatar</label>
+                            <div id="avatar-selector" class="grid grid-cols-8 gap-1.5 bg-slate-900/60 p-2 rounded-2xl border border-slate-800"></div>
+                        </div>
 
-            <!-- Tarjeta: Crear Sala (Anfitrión) -->
-            <div class="glass-card rounded-2xl p-5 sm:p-6 shadow-xl space-y-4 border-purple-500/25">
-                <div class="flex items-center justify-between">
-                    <h3 class="font-display text-lg font-bold flex items-center gap-2">
-                        <span>👑</span> Crear Sala (Anfitrión)
-                    </h3>
-                    <span class="text-xs text-purple-300 font-medium">Controla rondas y resultados</span>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs font-semibold text-gray-300 mb-1">Nombre del Anfitrión</label>
-                        <input id="input-host-name" type="text" maxlength="20" placeholder="Ej: Carlos"
-                            class="w-full px-3.5 py-2.5 rounded-xl bg-brand-dark border border-white/15 text-white text-sm focus:outline-none focus:border-brand-purple">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-gray-300 mb-1">Estudio del Anfitrión</label>
-                        <input id="input-host-studio" type="text" maxlength="26" placeholder="Ej: Atelier Sur"
-                            class="w-full px-3.5 py-2.5 rounded-xl bg-brand-dark border border-white/15 text-white text-sm focus:outline-none focus:border-brand-cyan">
+                        <button id="btn-join-room" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 active:scale-[0.98] font-bold text-white shadow-lg shadow-indigo-600/30 transition-all cursor-pointer">
+                            Entrar al Juego
+                        </button>
                     </div>
                 </div>
 
-                <div>
-                    <label class="block text-xs font-semibold text-gray-300 mb-2">Avatar del Anfitrión</label>
-                    <div id="host-avatar-grid" class="grid grid-cols-8 gap-1.5 sm:gap-2"></div>
-                </div>
+                <!-- Tarjeta Crear Sala (Anfitrión) -->
+                <div class="glass-card rounded-3xl p-6 flex flex-col justify-between space-y-4 border-t-2 border-amber-500/40">
+                    <div class="space-y-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-2xl bg-amber-500/20 text-amber-300 flex items-center justify-center text-xl">👑</div>
+                            <div>
+                                <h2 class="text-xl font-bold text-white">Crear Sala (Anfitrión)</h2>
+                                <p class="text-xs text-slate-400">Organiza la partida y proyecta los resultados finales</p>
+                            </div>
+                        </div>
 
-                <button id="btn-create-room" class="w-full py-3.5 rounded-xl font-bold text-white bg-brand-surface hover:bg-white/10 border border-purple-500/40 transition text-base cursor-pointer">
-                    Crear Nueva Sala
-                </button>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Nombre del Anfitrión</label>
+                                <input id="input-host-name" type="text" maxlength="20" placeholder="Ej: Marta"
+                                    class="w-full bg-slate-900/90 border border-slate-700 focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 focus:outline-none text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-amber-300/90 mb-1">Estudio del Anfitrión</label>
+                                <input id="input-host-studio" type="text" maxlength="26" placeholder="Ej: Atelier Sur"
+                                    class="w-full bg-slate-900/90 border border-slate-700 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 focus:outline-none text-sm">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Avatar del Anfitrión</label>
+                            <div id="host-avatar-selector" class="grid grid-cols-8 gap-1.5 bg-slate-900/60 p-2 rounded-2xl border border-slate-800"></div>
+                        </div>
+
+                        <div class="bg-slate-900/70 rounded-2xl p-3 border border-slate-800 text-xs text-slate-300 space-y-1">
+                            <p class="font-semibold text-indigo-300">📋 4 Bloques temáticos precargados (66 frases):</p>
+                            <p>• Bloque 1: Frases míticas de los jefes a los empleados</p>
+                            <p>• Bloque 2: Frases recurrentes entre compañeros</p>
+                            <p>• Bloque 3: Acciones y situaciones del día a día</p>
+                            <p>• Bloque 4: Arquetipos de estudio (para repartir premios)</p>
+                        </div>
+                    </div>
+
+                    <button id="btn-create-room" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 active:scale-[0.98] font-bold text-slate-950 shadow-lg shadow-amber-500/25 transition-all cursor-pointer">
+                        Crear Nueva Sala
+                    </button>
+                </div>
             </div>
         </section>
 
-        <!-- ========================================================= -->
-        <!-- VISTA 2: LOBBY DEL ANFITRIÓN                              -->
-        <!-- ========================================================= -->
+        <!-- ===================================================================
+             VISTA 2A: SALA DE ESPERA DEL ANFITRIÓN (LOBBY + CONFIGURACIÓN)
+        ==================================================================== -->
         <section id="view-host-lobby" class="hidden space-y-5">
-            <!-- Info Sala y QR -->
-            <div class="glass-card rounded-2xl p-5 flex flex-col sm:flex-row items-center justify-between gap-5">
+            <!-- Código e Invitación QR -->
+            <div class="glass-card rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-5">
                 <div class="space-y-2 text-center sm:text-left">
-                    <span class="px-2.5 py-1 rounded-full bg-purple-500/20 text-purple-300 text-xs font-bold">Panel del Anfitrión</span>
-                    <h2 class="font-display text-2xl sm:text-3xl font-extrabold">
-                        Código: <span id="host-lobby-code" class="text-brand-cyan tracking-widest">----</span>
-                    </h2>
-                    <p class="text-xs text-gray-400">
-                        Pide a los compañeros que escaneen el QR o entren con este código desde sus móviles.
-                    </p>
-                    <div class="pt-1 flex flex-wrap justify-center sm:justify-start gap-2">
-                        <button id="btn-copy-link" class="px-3 py-1.5 rounded-lg bg-brand-surface hover:bg-white/10 border border-white/15 text-xs font-semibold text-gray-200 cursor-pointer">
-                            📋 Copiar enlace de invitación
-                        </button>
-                        <button id="btn-host-reconnect" type="button" class="px-3 py-1.5 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-xs font-semibold text-purple-200 cursor-pointer">
-                            🔄 Refrescar señal sala
+                    <span class="text-xs font-bold uppercase tracking-wider text-indigo-400">Código de la Sala</span>
+                    <div class="flex items-center justify-center sm:justify-start gap-3">
+                        <span id="host-room-code-display" class="font-mono text-4xl sm:text-5xl font-extrabold tracking-widest text-white">----</span>
+                        <button id="btn-copy-link" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-indigo-300 flex items-center gap-1.5 transition cursor-pointer">
+                            📋 Copiar enlace
                         </button>
                     </div>
-                    <p id="host-network-status" class="text-[11px] font-semibold text-amber-300">
-                        🔄 Registrando sala en red P2P...
+                    <p class="text-xs text-slate-400 max-w-md">
+                        Escanea el código QR desde iPhone o Android o abre el enlace para unirte a la partida de la cena.
                     </p>
+                    <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
+                        <span id="host-network-status" class="text-[11px] font-semibold text-amber-300">🔄 Conectando sala en tiempo real...</span>
+                        <button id="btn-host-reconnect" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-semibold text-indigo-300 cursor-pointer">
+                            ↻ Refrescar señal
+                        </button>
+                    </div>
                 </div>
-                <div class="bg-white p-2.5 rounded-xl shadow-lg shrink-0">
+                <div class="bg-white p-3 rounded-2xl shadow-xl shrink-0">
                     <div id="qrcode-container"></div>
                 </div>
             </div>
 
-            <!-- Jugadores Conectados -->
-            <div class="glass-card rounded-2xl p-5 space-y-3">
-                <div class="flex items-center justify-between">
-                    <h3 class="font-display font-bold text-base">
-                        Participantes Conectados (<span id="host-player-count" class="text-brand-pink">1</span>)
-                    </h3>
-                    <span class="text-xs text-emerald-400 flex items-center gap-1.5">
-                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span> Esperando móviles...
-                    </span>
-                </div>
-                <div id="host-players-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
-            </div>
-
-            <!-- Configuración de Bloques Temáticos (PDF) -->
-            <div class="glass-card rounded-2xl p-5 space-y-4">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <!-- Lista de Participantes y Estudios Conectados -->
+                <div class="lg:col-span-5 glass-card rounded-3xl p-5 flex flex-col justify-between space-y-4">
                     <div>
-                        <h3 class="font-display font-bold text-base">Bloques Temáticos de Frases</h3>
-                        <p class="text-xs text-gray-400">Selecciona qué bloques del repertorio entran en la partida</p>
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="font-bold text-lg text-white">Participantes (<span id="host-player-count">1</span>)</h3>
+                            <span class="text-xs px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold">En línea</span>
+                        </div>
+                        <div id="host-players-list" class="space-y-2 max-h-72 overflow-y-auto custom-scrollbar pr-1"></div>
                     </div>
-                    <select id="select-round-limit" class="px-3 py-2 rounded-xl bg-brand-dark border border-white/15 text-xs font-semibold text-white focus:outline-none focus:border-brand-pink">
-                        <option value="16">16 frases (4 por bloque — Recomendado cena)</option>
-                        <option value="24">24 frases (6 por bloque)</option>
-                        <option value="all">Todas las frases seleccionadas (hasta 66)</option>
-                    </select>
+                    <p class="text-xs text-slate-400 bg-slate-900/60 p-3 rounded-xl border border-slate-800">
+                        💡 Mínimo 2 jugadores conectados para iniciar la ronda de preguntas.
+                    </p>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <label class="flex items-start gap-3 p-3 rounded-xl bg-brand-dark/70 border border-white/10 cursor-pointer hover:border-purple-500/40">
-                        <input type="checkbox" class="block-filter-cb mt-1 accent-pink-500 w-4 h-4" value="1" checked>
-                        <div>
-                            <p class="text-xs font-bold text-purple-300">Bloque 1 (18 frases)</p>
-                            <p class="text-xs text-gray-300">Frases míticas de los jefes a los empleados</p>
+                <!-- Selección de Bloques Temáticos y Duración -->
+                <div class="lg:col-span-7 glass-card rounded-3xl p-5 flex flex-col justify-between space-y-4">
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h3 class="font-bold text-lg text-white">Bloques Temáticos de la Partida</h3>
+                                <p class="text-xs text-slate-400">66 frases oficiales del repertorio clasificadas en 4 bloques</p>
+                            </div>
+                            <span id="active-phrases-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-indigo-500/25 text-indigo-200 border border-indigo-400/30">
+                                66 frases
+                            </span>
                         </div>
-                    </label>
-                    <label class="flex items-start gap-3 p-3 rounded-xl bg-brand-dark/70 border border-white/10 cursor-pointer hover:border-cyan-500/40">
-                        <input type="checkbox" class="block-filter-cb mt-1 accent-pink-500 w-4 h-4" value="2" checked>
-                        <div>
-                            <p class="text-xs font-bold text-cyan-300">Bloque 2 (11 frases)</p>
-                            <p class="text-xs text-gray-300">Frases recurrentes entre compañeros</p>
-                        </div>
-                    </label>
-                    <label class="flex items-start gap-3 p-3 rounded-xl bg-brand-dark/70 border border-white/10 cursor-pointer hover:border-amber-500/40">
-                        <input type="checkbox" class="block-filter-cb mt-1 accent-pink-500 w-4 h-4" value="3" checked>
-                        <div>
-                            <p class="text-xs font-bold text-amber-300">Bloque 3 (17 frases)</p>
-                            <p class="text-xs text-gray-300">Acciones y situaciones del día a día</p>
-                        </div>
-                    </label>
-                    <label class="flex items-start gap-3 p-3 rounded-xl bg-brand-dark/70 border border-white/10 cursor-pointer hover:border-emerald-500/40">
-                        <input type="checkbox" class="block-filter-cb mt-1 accent-pink-500 w-4 h-4" value="4" checked>
-                        <div>
-                            <p class="text-xs font-bold text-emerald-300">Bloque 4 (20 arquetipos)</p>
-                            <p class="text-xs text-gray-300">Arquetipos de estudio (para repartir premios)</p>
-                        </div>
-                    </label>
-                </div>
 
-                <button id="btn-start-game" class="w-full btn-primary py-4 rounded-xl font-display font-bold text-lg text-white shadow-xl shadow-pink-500/25 cursor-pointer">
-                    🚀 Iniciar Partida para Todos
-                </button>
+                        <!-- Checkboxes de los 4 bloques -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <label class="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-900/75 border border-amber-500/30 cursor-pointer hover:bg-slate-900 transition">
+                                <input type="checkbox" class="block-filter mt-1 accent-amber-500 w-4 h-4" value="1" checked>
+                                <div class="text-xs">
+                                    <span class="font-bold text-amber-300 block">1. Frases míticas de los jefes</span>
+                                    <span class="text-slate-400">18 frases de jefes a empleados</span>
+                                </div>
+                            </label>
+
+                            <label class="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-900/75 border border-sky-500/30 cursor-pointer hover:bg-slate-900 transition">
+                                <input type="checkbox" class="block-filter mt-1 accent-sky-500 w-4 h-4" value="2" checked>
+                                <div class="text-xs">
+                                    <span class="font-bold text-sky-300 block">2. Recurrentes entre compañeros</span>
+                                    <span class="text-slate-400">11 frases del día a día en mesa</span>
+                                </div>
+                            </label>
+
+                            <label class="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-900/75 border border-emerald-500/30 cursor-pointer hover:bg-slate-900 transition">
+                                <input type="checkbox" class="block-filter mt-1 accent-emerald-500 w-4 h-4" value="3" checked>
+                                <div class="text-xs">
+                                    <span class="font-bold text-emerald-300 block">3. Acciones y situaciones</span>
+                                    <span class="text-slate-400">17 hábitos y traumas de estudio</span>
+                                </div>
+                            </label>
+
+                            <label class="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-900/75 border border-purple-500/30 cursor-pointer hover:bg-slate-900 transition">
+                                <input type="checkbox" class="block-filter mt-1 accent-purple-500 w-4 h-4" value="4" checked>
+                                <div class="text-xs">
+                                    <span class="font-bold text-purple-300 block">4. Arquetipos de estudio</span>
+                                    <span class="text-slate-400">20 premios especiales de estudio</span>
+                                </div>
+                            </label>
+                        </div>
+
+                        <!-- Selector de cantidad de rondas -->
+                        <div class="bg-slate-900/70 p-3.5 rounded-2xl border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                                <span class="text-xs font-bold text-white block">Duración de la partida</span>
+                                <span class="text-[11px] text-slate-400">Cada pregunta dura 20s sincronizados</span>
+                            </div>
+                            <select id="select-game-length" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-indigo-500">
+                                <option value="12">Rápida (12 frases — 4 min)</option>
+                                <option value="20" selected>Cena de Navidad (20 frases — 6.5 min)</option>
+                                <option value="32">Completa (32 frases — 10.5 min)</option>
+                                <option value="ALL">Maratón completo (Todas las activas)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <button id="btn-start-game" class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 active:scale-[0.99] font-extrabold text-slate-950 text-lg shadow-lg shadow-emerald-500/25 transition-all cursor-pointer">
+                        🚀 Iniciar Partida para Todos
+                    </button>
+                </div>
             </div>
         </section>
 
-        <!-- ========================================================= -->
-        <!-- VISTA 3: LOBBY DEL JUGADOR                                -->
-        <!-- ========================================================= -->
-        <section id="view-player-lobby" class="hidden space-y-5">
-            <div class="glass-card rounded-2xl p-6 text-center space-y-3">
-                <div id="player-lobby-avatar" class="w-20 h-20 mx-auto rounded-2xl bg-brand-surface border border-white/15 flex items-center justify-center text-4xl shadow-inner animate-pulse-slow">
-                    😎
+        <!-- ===================================================================
+             VISTA 2B: SALA DE ESPERA DEL JUGADOR
+        ==================================================================== -->
+        <section id="view-player-lobby" class="hidden max-w-md mx-auto w-full">
+            <div class="glass-card rounded-3xl p-7 text-center space-y-5">
+                <div class="relative w-20 h-20 mx-auto rounded-full bg-indigo-500/20 border-2 border-indigo-400 flex items-center justify-center text-4xl animate-pulse-ring">
+                    <span id="player-lobby-avatar">😎</span>
                 </div>
-                <div>
-                    <h2 id="player-lobby-name" class="font-display text-2xl font-extrabold text-white">Jugador</h2>
-                    <p id="player-lobby-studio" class="text-xs font-semibold text-brand-cyan">🏛️ Estudio</p>
-                </div>
-                <div class="flex flex-col items-center gap-1">
-                    <span id="player-connection-status" class="text-xs text-amber-300 font-semibold pt-1">🔄 Conectando con el anfitrión...</span>
+                <div class="space-y-1">
+                    <span class="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold">¡Estás dentro de la sala!</span>
+                    <h2 id="player-lobby-name" class="text-2xl font-extrabold text-white pt-1">Jugador</h2>
+                    <p id="player-lobby-studio" class="text-xs font-semibold text-amber-300">Estudio de Arquitectura</p>
+                    <p id="player-connection-status" class="text-xs font-semibold text-amber-300 pt-1">🔄 Conectando tu móvil con la sala...</p>
                     <div id="player-retry-box" class="hidden pt-2">
-                        <button id="btn-retry-connect" type="button" class="px-3.5 py-1.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-200 text-xs font-bold cursor-pointer">
-                            🔄 Reintentar conexión P2P
+                        <button id="btn-retry-connect" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 text-xs font-bold cursor-pointer">
+                            ↻ Reintentar conexión
                         </button>
                     </div>
                 </div>
-                <p class="text-sm text-gray-400 pt-1">Esperando a que el anfitrión inicie la partida...</p>
-            </div>
 
-            <div class="glass-card rounded-2xl p-5 space-y-3">
-                <h3 class="font-display font-bold text-sm text-gray-300 uppercase tracking-wider">
-                    Compañeros en sala (<span id="player-lobby-count">1</span>)
-                </h3>
-                <div id="player-lobby-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                <div class="bg-slate-900/70 rounded-2xl p-4 border border-slate-800 text-left space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Compañeros en sala</span>
+                        <span id="player-lobby-count" class="text-xs font-bold text-indigo-300">0</span>
+                    </div>
+                    <div id="player-lobby-list" class="flex flex-wrap gap-2 max-h-48 overflow-y-auto custom-scrollbar"></div>
+                </div>
+
+                <div class="flex items-center justify-center gap-2 text-xs text-slate-400">
+                    <span class="w-2 h-2 rounded-full bg-indigo-400 animate-bounce"></span>
+                    Sincronización automática · Todos empezaréis a la vez
+                </div>
             </div>
         </section>
 
-        <!-- ========================================================= -->
-        <!-- VISTA 4: RONDA DE JUEGO (SINCRONIZADA 20 SEGUNDOS)        -->
-        <!-- ========================================================= -->
-        <section id="view-game" class="hidden space-y-4">
-            <!-- Cabecera de ronda y temporizador -->
-            <div class="glass-card rounded-2xl p-4 space-y-2.5">
+        <!-- ===================================================================
+             VISTA 3: PANTALLA DE JUEGO SINCRONIZADA (20 SEGUNDOS POR FRASE)
+        ==================================================================== -->
+        <section id="view-game" class="hidden max-w-2xl mx-auto w-full space-y-4">
+            <!-- Cabecera de Ronda y Temporizador -->
+            <div class="glass-card rounded-2xl p-4 space-y-3">
                 <div class="flex items-center justify-between">
-                    <span id="game-round-indicator" class="text-xs font-bold uppercase tracking-wider text-gray-300">
-                        Frase 1 / 16
+                    <span class="text-xs font-bold uppercase tracking-wider text-indigo-300">
+                        Pregunta <span id="game-round-current" class="text-white">1</span> de <span id="game-round-total">20</span>
                     </span>
-                    <div class="flex items-center gap-2">
-                        <span class="text-xs text-gray-400">Tiempo restante:</span>
-                        <span id="game-timer-text" class="font-display font-extrabold text-xl text-brand-cyan tabular-nums">20s</span>
+                    <div class="flex items-center gap-1.5 font-mono font-extrabold text-lg" id="timer-text-wrapper">
+                        <span>⏱️</span>
+                        <span id="game-timer-seconds">20</span>s
                     </div>
                 </div>
-                <div class="w-full h-2.5 rounded-full bg-brand-dark overflow-hidden">
-                    <div id="game-timer-bar" class="h-full bg-gradient-to-r from-brand-cyan via-brand-purple to-brand-pink transition-all duration-100 ease-linear" style="width: 100%;"></div>
+                <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                    <div id="game-timer-bar" class="h-full bg-gradient-to-r from-emerald-400 via-indigo-500 to-purple-500 transition-all duration-100 ease-linear" style="width: 100%;"></div>
                 </div>
             </div>
 
-            <!-- Tarjeta de la Frase Actual -->
-            <div class="glass-card rounded-2xl p-5 sm:p-6 border-pink-500/30 shadow-xl space-y-3">
-                <div class="flex items-center justify-between gap-2">
-                    <span id="game-block-badge" class="px-3 py-1 rounded-full bg-purple-500/20 border border-purple-500/30 text-purple-300 text-[11px] font-bold">
-                        Bloque 1 · Jefes a empleados
+            <!-- Tarjeta de la Frase con su Bloque Temático -->
+            <div class="glass-card rounded-3xl p-6 sm:p-8 text-center space-y-3 border-t-2 border-purple-500/40 relative overflow-hidden">
+                <div class="flex justify-center">
+                    <span id="game-block-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">
+                        Bloque 1 · Frases míticas de los jefes
                     </span>
                 </div>
-                <blockquote id="game-phrase-text" class="font-display text-lg sm:text-xl font-bold leading-snug text-white">
+                <blockquote id="game-phrase-text" class="text-xl sm:text-2xl font-extrabold text-white leading-snug">
                     "Cargando frase..."
                 </blockquote>
-                <p id="game-phrase-subtext" class="text-xs sm:text-sm text-gray-400 italic hidden"></p>
+                <p id="game-phrase-subtitle" class="text-xs text-slate-400">
+                    Selecciona a una o varias personas de cualquier estudio
+                </p>
             </div>
 
-            <!-- Área de Selección de Jugadores (Mientras no haya votado) -->
+            <!-- ESTADO A: SELECCIÓN DE JUGADORES -->
             <div id="game-voting-area" class="space-y-4">
-                <div class="flex items-center justify-between px-1">
-                    <p class="text-xs font-semibold text-gray-300">
-                        Selecciona a quién o quiénes pertenece (puedes marcar varios):
+                <div id="game-players-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+
+                <button id="btn-submit-vote" disabled class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 hover:from-indigo-500 hover:to-purple-500 active:scale-[0.98] font-extrabold text-white text-base shadow-lg transition-all cursor-pointer disabled:cursor-not-allowed">
+                    Confirmar Selección
+                </button>
+            </div>
+
+            <!-- ESTADO B: ESPERA SINCRONIZADA TRAS RESPONDER -->
+            <div id="game-waiting-area" class="hidden glass-card rounded-3xl p-7 text-center space-y-4 border border-emerald-500/30">
+                <div class="w-16 h-16 mx-auto rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-3xl">
+                    ✅
+                </div>
+                <div class="space-y-1">
+                    <h3 class="text-xl font-extrabold text-white">¡Respuesta registrada!</h3>
+                    <p class="text-sm text-slate-300">
+                        Esperando a que finalicen los <span id="waiting-seconds-left" class="font-mono font-bold text-indigo-300">12</span> segundos para pasar todos juntos a la siguiente frase.
                     </p>
-                    <span id="selected-count-badge" class="text-xs font-bold text-brand-pink">0 seleccionados</span>
                 </div>
+                <div id="waiting-my-selection" class="flex flex-wrap justify-center gap-2 pt-1"></div>
+            </div>
+        </section>
 
-                <div id="game-players-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
-
-                <button id="btn-submit-vote" disabled class="w-full btn-primary disabled:opacity-40 disabled:pointer-events-none py-4 rounded-xl font-display font-bold text-base text-white shadow-lg cursor-pointer">
-                    Confirmar Respuesta
+        <!-- ===================================================================
+             VISTA 4A: FIN DE PARTIDA PARA JUGADORES (PRIVACIDAD DE RESULTADOS)
+        ==================================================================== -->
+        <section id="view-player-end" class="hidden max-w-md mx-auto w-full">
+            <div class="glass-card rounded-3xl p-8 text-center space-y-5 border-t-2 border-amber-500/50">
+                <div class="text-5xl">🥂</div>
+                <div class="space-y-2">
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-white">¡Ronda Finalizada!</h2>
+                    <p class="text-slate-300 text-sm leading-relaxed">
+                        ¡Feliz Navidad a todos los estudios! Los resultados y premios de la noche solo están visibles en la pantalla del <span class="text-amber-300 font-bold">Anfitrión</span>.
+                    </p>
+                </div>
+                <div class="bg-slate-900/70 rounded-2xl p-4 border border-slate-800 text-xs text-slate-400">
+                    👀 ¡Levantad las copas y mirad la pantalla del anfitrión para descubrir quién se lleva cada frase y arquetipo!
+                </div>
+                <button id="btn-player-home" class="w-full py-3 px-5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold transition cursor-pointer">
+                    Volver al Inicio
                 </button>
             </div>
+        </section>
 
-            <!-- Pantalla de Espera Bloqueada hasta completar los 20s -->
-            <div id="game-waiting-area" class="hidden glass-card rounded-2xl p-6 text-center space-y-3 border-emerald-500/30">
-                <div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-3xl">
-                    ⏳
-                </div>
-                <h3 id="waiting-title" class="font-display text-xl font-bold text-emerald-400">
-                    ¡Respuesta enviada!
-                </h3>
-                <p class="text-sm text-gray-300 max-w-md mx-auto">
-                    Esperando a que finalicen los <strong>20 segundos</strong> para que la siguiente frase aparezca sincronizada en todos los móviles a la vez.
-                </p>
-                <div class="pt-1">
-                    <span class="inline-block px-4 py-1.5 rounded-full bg-brand-dark border border-white/10 text-xs font-semibold text-brand-cyan">
-                        Siguiente pregunta en <span id="waiting-countdown">20</span>s...
+        <!-- ===================================================================
+             VISTA 4B: RESULTADOS EXCLUSIVOS DEL ANFITRIÓN
+        ==================================================================== -->
+        <section id="view-host-results" class="hidden space-y-6">
+            <div class="glass-card rounded-3xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4 border-t-2 border-amber-500/50">
+                <div>
+                    <span class="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold uppercase tracking-wider">
+                        🏆 Resultados Oficiales · Cena de Arquitectura
                     </span>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-white mt-2">Veredicto de los Estudios</h2>
+                    <p class="text-xs sm:text-sm text-slate-300">Desglose de atribuciones por bloque temático y estudio protagonista.</p>
+                </div>
+                <div class="flex items-center gap-2.5 shrink-0">
+                    <button id="btn-play-again" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold shadow-lg transition cursor-pointer">
+                        🔄 Nueva Partida
+                    </button>
                 </div>
             </div>
-        </section>
 
-        <!-- ========================================================= -->
-        <!-- VISTA 5: FIN DE PARTIDA PARA JUGADORES (SIN RESULTADOS)   -->
-        <!-- ========================================================= -->
-        <section id="view-player-end" class="hidden">
-            <div class="glass-card rounded-2xl p-7 text-center space-y-4 border-purple-500/30">
-                <div class="w-20 h-20 mx-auto rounded-3xl bg-gradient-to-br from-brand-purple/30 to-brand-pink/30 border border-white/15 flex items-center justify-center text-4xl">
-                    🏆
-                </div>
-                <h2 class="font-display text-2xl sm:text-3xl font-extrabold">
-                    ¡Ronda Finalizada!
-                </h2>
-                <p class="text-sm sm:text-base text-gray-300 max-w-md mx-auto leading-relaxed">
-                    Todas las votaciones han sido enviadas. Por privacidad de la cena, <strong>solo el anfitrión puede ver los resultados</strong>.
-                </p>
-                <div class="p-4 rounded-xl bg-brand-dark/80 border border-white/10 text-xs text-amber-300 font-semibold">
-                    👀 ¡Mirad todos la pantalla del anfitrión para descubrir quién se lleva cada premio!
-                </div>
-            </div>
-        </section>
+            <!-- Tarjetas Resumen: Jugador más señalado y Estudio protagonista -->
+            <div id="results-summary-cards" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
 
-        <!-- ========================================================= -->
-        <!-- VISTA 6: RESULTADOS EXCLUSIVOS DEL ANFITRIÓN              -->
-        <!-- ========================================================= -->
-        <section id="view-host-results" class="hidden space-y-5">
-            <div class="glass-card rounded-2xl p-6 text-center space-y-2 border-amber-500/30">
-                <span class="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold uppercase tracking-wider">
-                    Informe Confidencial · Solo Anfitrión
-                </span>
-                <h2 class="font-display text-2xl sm:text-3xl font-extrabold">
-                    Resultados de la Cena de Navidad
-                </h2>
-                <p class="text-xs sm:text-sm text-gray-400">
-                    Desglose de atribuciones por frase y estudio de arquitectura
-                </p>
-            </div>
-
-            <!-- Resumen Destacado -->
-            <div id="results-highlights" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
-
-            <!-- Desglose Frase por Frase -->
-            <div id="results-phrases-list" class="space-y-4"></div>
-
-            <!-- Botón Nueva Partida -->
-            <div class="pt-2 pb-6">
-                <button id="btn-play-again" class="w-full btn-primary py-4 rounded-xl font-display font-bold text-base text-white shadow-lg cursor-pointer">
-                    🔄 Volver al Lobby con los Mismos Jugadores
-                </button>
-            </div>
+            <!-- Listado detallado frase por frase -->
+            <div id="results-breakdown-list" class="space-y-4"></div>
         </section>
 
     </main>
 
-    <!-- Footer discreto -->
-    <footer class="w-full py-3 px-4 text-center text-[11px] text-gray-500 border-t border-white/5">
-        ¿Quién Dijo Qué? · Sin servidores · Sincronización P2P en tiempo real
+    <!-- Pie de página -->
+    <footer class="w-full max-w-4xl mx-auto px-4 py-4 text-center text-xs text-slate-500">
+        ¿Quién Dijo Qué? · Cena de Navidad Estudios de Arquitectura · Sincronización en tiempo real sin servidores propios
     </footer>
 
+    <!-- =======================================================================
+         LÓGICA DE LA APLICACIÓN (JAVASCRIPT)
+    ======================================================================== -->
     <script>
     // =========================================================================
-    // 1. BANCO COMPLETO DE 66 FRASES DEL PDF (4 BLOQUES TEMÁTICOS)
+    // 1. REPERTORIO OFICIAL DEL PDF (66 FRASES EN 4 BLOQUES TEMÁTICOS)
     // =========================================================================
-    const BLOCK_LABELS = {
-        1: { title: 'Bloque 1 · Jefes a empleados', badgeClass: 'bg-purple-500/20 border-purple-500/30 text-purple-300' },
-        2: { title: 'Bloque 2 · Entre compañeros', badgeClass: 'bg-cyan-500/20 border-cyan-500/30 text-cyan-300' },
-        3: { title: 'Bloque 3 · Día a día en el estudio', badgeClass: 'bg-amber-500/20 border-amber-500/30 text-amber-300' },
-        4: { title: 'Bloque 4 · Arquetipos y premios', badgeClass: 'bg-emerald-500/20 border-emerald-500/30 text-emerald-300' }
+    const BLOCK_META = {
+        1: {
+            id: 1,
+            shortTitle: 'Bloque 1 · Frases míticas de los jefes',
+            fullTitle: '1. Frases míticas de los jefes a los empleados',
+            badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-400/30',
+            prompt: '¿Qué jefe/a ha soltado esta perla en el estudio?'
+        },
+        2: {
+            id: 2,
+            shortTitle: 'Bloque 2 · Frases entre compañeros',
+            fullTitle: '2. Frases recurrentes entre compañeros',
+            badgeClass: 'bg-sky-500/20 text-sky-300 border-sky-400/30',
+            prompt: '¿A quién le has oído decir esto en la mesa de al lado?'
+        },
+        3: {
+            id: 3,
+            shortTitle: 'Bloque 3 · Acciones y situaciones',
+            fullTitle: '3. Acciones y situaciones del día a día',
+            badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30',
+            prompt: '¿Quién protagoniza esta escena en el estudio?'
+        },
+        4: {
+            id: 4,
+            shortTitle: 'Bloque 4 · Arquetipos de estudio (Premios)',
+            fullTitle: '4. Arquetipos de estudio (para repartir premios)',
+            badgeClass: 'bg-purple-500/20 text-purple-300 border-purple-400/30',
+            prompt: '🏆 Premio de Navidad: ¿A quién le pertenece este arquetipo?'
+        }
     };
 
     const PDF_PHRASES = [
-        // BLOQUE 1: Frases míticas de los jefes a los empleados (1-18)
-        { id: 1, block: 1, text: '"Esto es un proyecto rápido, en una tarde lo tenéis ventilado."', note: '(Edificio de 200 viviendas con una parcela en L y desnivel de 8m).' },
-        { id: 2, block: 1, text: '"Hay que darle una vuelta, no acaba de quedar bien."', note: '(Vuelta nº 15 y seguimos).' },
-        { id: 3, block: 1, text: '"No podemos hacer eso, es muy caro."', note: '(Traducción: el cliente no tiene un duro, vendemos un salón cocina comedor como espacio polivalente con 3 ámbitos que suena mejor, los tabiques son de papel y los cerramientos de cartón).' },
-        { id: 4, block: 1, text: '"¿Cómo vas con lo mío?"', note: '(Preguntado 10 minutos después de ponerte con ello).' },
-        { id: 5, block: 1, text: '"Me gusta, pero hazme tres opciones más totalmente distintas para comparar."', note: '(A ver si con suerte una de esas 3 distintas es la que a mí me gusta).' },
-        { id: 6, block: 1, text: '"¿Por qué habéis puesto esta distribución así?"', note: '(Fue idea suya hace dos semanas).' },
-        { id: 7, block: 1, text: '"Que se vea más limpio, más ordenado, más simétrico."', note: '(La planta tiene forma de ameba).' },
-        { id: 8, block: 1, text: '"Imprímelo en A1 para verlo bien, que en pantalla engaña."', note: '(Igual lo que hacen falta son gafas graduadas).' },
-        { id: 9, block: 1, text: '"Eso en obra ya se arreglará."', note: '(Sorpresa: no se arregló e incluso se pregunta por qué nadie lo solucionó antes).' },
-        { id: 10, block: 1, text: '"Ponedle unos arbolitos y unas personitas para que el cliente lo entienda."', note: '(La propuesta es una castaña, pero si tiene arbolitos y personas ya funciona mejor).' },
-        { id: 11, block: 1, text: '"No os liéis con los detalles constructivos, es solo un anteproyecto."', note: '(A los 5 minutos indica que se coloque un sofá con cojines en la planta y que los hornillos de la vitro sean simétricos).' },
-        { id: 12, block: 1, text: '"¿Quién ha tocado mi archivo? Tenía cosas dibujadas y ya no están."', note: '(Bloques explotados, campos desvinculados, elementos en capas inventadas y polilíneas en 3D, el combo dominicano).' },
-        { id: 13, block: 1, text: '"Vamos un poco justos de tiempo, hay que cerrar cosas."', note: '(Lleva 5 semanas viendo ideas en revistas o Pinterest sin decidirse y a última hora se dibuja en 2 días).' },
-        { id: 14, block: 1, text: '"¿Eso cumple normativa? Bueno, mejor lo ponemos así."', note: '(La eterna carta del cumplimiento de normativa para hacer los cambios que quiere).' },
-        { id: 15, block: 1, text: '"Ya estáis con los dichosos bloques, yo no sé qué os aporta, así no hay quien dibuje."', note: '(Sin bloques la vida sería un infierno de capas, colores y polilíneas en 3D por todo el dibujo).' },
-        { id: 16, block: 1, text: '"Vamos a ir levantando un 3D y haciendo un render para ver la pinta que tiene."', note: '(Aún no sabemos ni para qué uso se destina el edificio ni dónde está la parcela, pero ya hay render).' },
-        { id: 17, block: 1, text: '"¿Eso no lo hace la IA?"', note: '(La IA al parecer hace el trabajo sola, pero no hace esos comentarios en obra al albañil por si le tiran un ladrillo).' },
-        { id: 18, block: 1, text: '"El PDF pesa mucho, haced que pese 10MB."', note: '(Es su unidad de medida, da igual que el fichero pese 1TB, seguro que se puede comprimir).' },
+        // 1. Frases míticas de los jefes a los empleados (1 - 18)
+        { num: 1, block: 1, text: '"Esto es un proyecto rápido, en una tarde lo tenéis ventilado." (edificio de 200 viviendas con una parcela en L y desnivel de 8m)' },
+        { num: 2, block: 1, text: '"Hay que darle una vuelta, no acaba de quedar bien." (vuelta nº 15 y seguimos)' },
+        { num: 3, block: 1, text: '"No podemos hacer eso, es muy caro." (traducción: el cliente no tiene un duro, vendemos un salón cocina comedor como espacio polivalente con 3 ámbitos)' },
+        { num: 4, block: 1, text: '"¿Cómo vas con lo mío?" (preguntado 10 minutos después de ponerte con ello)' },
+        { num: 5, block: 1, text: '"Me gusta, pero hazme tres opciones más totalmente distintas para comparar."' },
+        { num: 6, block: 1, text: '"¿Por qué habéis puesto esta distribución así?" (fue idea suya hace dos semanas)' },
+        { num: 7, block: 1, text: '"Que se vea más limpio, más ordenado, más simétrico." (la planta tiene forma de ameba)' },
+        { num: 8, block: 1, text: '"Imprímelo en A1 para verlo bien, que en pantalla engaña."' },
+        { num: 9, block: 1, text: '"Eso en obra ya se arreglará." (sorpresa: no se arregló e incluso se pregunta por qué nadie lo solucionó antes)' },
+        { num: 10, block: 1, text: '"Ponedle unos arbolitos y unas personitas para que el cliente lo entienda."' },
+        { num: 11, block: 1, text: '"No os lieis con los detalles constructivos, es solo un anteproyecto." (a los 5 minutos pide cojines en el sofá y hornillos simétricos)' },
+        { num: 12, block: 1, text: '"¿Quién ha tocado mi archivo? Tenía cosas dibujadas y ya no están." (bloques explotados, capas inventadas y polilíneas en 3D)' },
+        { num: 13, block: 1, text: '"Vamos un poco justos de tiempo, hay que cerrar cosas." (tras 5 semanas cambiando fachada en Pinterest)' },
+        { num: 14, block: 1, text: '"¿Eso cumple normativa? Bueno, mejor lo ponemos así."' },
+        { num: 15, block: 1, text: '"Ya estáis con los dichosos bloques, yo no sé qué os aporta, así no hay quien dibuje."' },
+        { num: 16, block: 1, text: '"Vamos a ir levantando un 3D y haciendo un render para ver la pinta que tiene." (sin saber aún ni el uso ni la parcela)' },
+        { num: 17, block: 1, text: '"¿Eso no lo hace la IA?"' },
+        { num: 18, block: 1, text: '"El PDF pesa mucho, haced que pese 10MB."' },
 
-        // BLOQUE 2: Frases recurrentes entre compañeros (19-29)
-        { id: 19, block: 2, text: '"Se me ha cerrado el AutoCAD sin guardar. ¿Cómo recupero lo que perdí?"', note: '(No sabe lo que es el Ctrl+S ni configurar el guardado automático, lleva 5 horas sin guardar).' },
-        { id: 20, block: 2, text: '"¿Quién ha dibujado todo en color? Hay que colocar todo por capa si no luego pasa lo que pasa."', note: '(Tiene su vida organizada por capas, si le falta una o le cambias el color ya se le ha jodido el día).' },
-        { id: 21, block: 2, text: '"El plotter/impresora se ha vuelto a atascar, yo le di a imprimir y da error."', note: '(Al mínimo problema levanta las manos del teclado y se declara inocente ante el juez).' },
-        { id: 22, block: 2, text: '"¿Alguien sabe dónde está la carpeta de DEFINITIVO_FINAL_V3_AHORASI?"', note: '(Todos lo miráis con cara de póker, sabiendo que en algún momento también habéis nombrado algún archivo igual).' },
-        { id: 23, block: 2, text: '"Llevo todo el día moviendo un tabique 5 centímetros a la derecha y luego a la izquierda."', note: '(Decisiones que parecen insignificantes pero que marcan toda la diferencia durante una semana).' },
-        { id: 24, block: 2, text: '"Bueno este pilar no coincide en la vertical, pero apeamos y listo, que si no me jode la distribución."', note: '(Coordinar disciplinas no va con él, total estructura e instalaciones son accesorias).' },
-        { id: 25, block: 2, text: '"Eso no es así, míralo en el CTE o en las NHV."', note: '(No se lo ha mirado nunca, le suena de oídas, pero te obliga a mirártelo tú que sí te lo habías mirado).' },
-        { id: 26, block: 2, text: '"¿Para qué demonios vas a hacer una sección, si todavía no tengo la planta lista?"', note: '(Tarda 7 semanas en cerrar la planta y tenéis 8 para la entrega de toda la documentación).' },
-        { id: 27, block: 2, text: '"Esto en Rhino salía en dos clics."', note: '' },
-        { id: 28, block: 2, text: '"No me da la vida para maquetar todo."', note: '(Se agobia definiendo los milímetros exactos entre ventanas mientras los demás pelean con el CTE y el 3D).' },
-        { id: 29, block: 2, text: '"Hoy me voy a mi hora."', note: '(Vuelves 2 horas más tarde y sigue ahí).' },
+        // 2. Frases recurrentes entre compañeros (19 - 29)
+        { num: 19, block: 2, text: '"Se me ha cerrado el AutoCAD sin guardar. ¿Cómo recupero lo que perdí?" (lleva 5 horas sin pulsar Ctrl+S)' },
+        { num: 20, block: 2, text: '"Quién ha dibujado todo en color, hay que colocar todo por capa si no luego pasa lo que pasa."' },
+        { num: 21, block: 2, text: '"El plotter/impresora se ha vuelto a atascar, yo le di a imprimir y da error."' },
+        { num: 22, block: 2, text: '"¿Alguien sabe dónde está la carpeta de DEFINITIVO_FINAL_V3_AHORASI?"' },
+        { num: 23, block: 2, text: '"Llevo todo el día moviendo un tabique 5 centímetros a la derecha y luego a la izquierda."' },
+        { num: 24, block: 2, text: '"Bueno este pilar no coincide en la vertical, pero apeamos y listo, que si no me jode la distribución."' },
+        { num: 25, block: 2, text: '"Eso no es así, míralo en el CTE o en las NHV."' },
+        { num: 26, block: 2, text: '"Para qué demonios vas a hacer una sección, si todavía no tengo la planta lista."' },
+        { num: 27, block: 2, text: '"Esto en Rhino salía en dos clics."' },
+        { num: 28, block: 2, text: '"No me da la vida para maquetar todo."' },
+        { num: 29, block: 2, text: '"Hoy me voy a mi hora." (vuelves 2 horas más tarde y sigue ahí)' },
 
-        // BLOQUE 3: Acciones y situaciones del día a día (30-46)
-        { id: 30, block: 3, text: 'Quedarse mirando fijamente una línea en la pantalla durante 20 minutos sin mover el ratón.', note: '' },
-        { id: 31, block: 3, text: 'Hacer "Ctrl+S" compulsivamente cada tres segundos por puro trauma.', note: '' },
-        { id: 32, block: 3, text: 'Medir cosas cotidianas (la mesa del bar, el baño del restaurante) a palmos o a ojo calculando la altura libre.', note: '' },
-        { id: 33, block: 3, text: 'Tener 47 pestañas de Chrome abiertas buscando "referencias de escaleras de madera".', note: '' },
-        { id: 34, block: 3, text: 'Llamar a un archivo ENTREGA_FINAL, luego ENTREGA_FINAL_BUENA y acabar enviando ENTREGA_DEFINITIVA_ESTA_SI.', note: '' },
-        { id: 35, block: 3, text: 'Fingir que entiendes perfectamente un croquis del jefe que parece un encefalograma plano.', note: '' },
-        { id: 36, block: 3, text: 'Buscar desesperadamente el lápiz que alguien te ha robado de la mesa.', note: '' },
-        { id: 37, block: 3, text: 'Ponerse los auriculares para que nadie te hable (aunque no tengas música puesta).', note: '' },
-        { id: 38, block: 3, text: 'Hacer un render nocturno con luces cálidas para disimular que el edificio es un bloque de hormigón triste.', note: '' },
-        { id: 39, block: 3, text: 'Poner la misma pareja de ancianos, la misma chica y el mismo perro en todas las secciones desde hace cinco años.', note: '' },
-        { id: 40, block: 3, text: 'Mandar un correo adjuntando el archivo... y olvidarse de adjuntar el archivo.', note: '' },
-        { id: 41, block: 3, text: 'Tener la mesa llena de post-its amarillos y notas que ya no significan nada.', note: '' },
-        { id: 42, block: 3, text: 'Intentar cuadrar la escala de impresión a ojo porque nadie sabe cómo está configurado el espacio papel.', note: '' },
-        { id: 43, block: 3, text: 'Discutir apasionadamente durante media hora sobre el grosor de una línea de proyección.', note: '' },
-        { id: 44, block: 3, text: 'Hacer zoom infinito en un detalle que en el plano impreso va a medir 2 milímetros.', note: '' },
-        { id: 45, block: 3, text: 'Decir "voy al baño" y aprovechar para mirar el móvil 10 minutos escondido.', note: '' },
-        { id: 46, block: 3, text: 'Suspirar sonoramente cada vez que entra un correo con el asunto "Cambios".', note: '' },
+        // 3. Acciones y situaciones del día a día (30 - 46)
+        { num: 30, block: 3, text: 'Quedarse mirando fijamente una línea en la pantalla durante 20 minutos sin mover el ratón.' },
+        { num: 31, block: 3, text: 'Hacer "Ctrl+S" compulsivamente cada tres segundos por puro trauma.' },
+        { num: 32, block: 3, text: 'Medir cosas cotidianas (la mesa del bar, el baño del restaurante) a palmos o a ojo calculando la altura libre.' },
+        { num: 33, block: 3, text: 'Tener 47 pestañas de Chrome abiertas buscando "referencias de escaleras de madera".' },
+        { num: 34, block: 3, text: 'Llamar a un archivo ENTREGA_FINAL, luego ENTREGA_FINAL_BUENA y acabar enviando ENTREGA_DEFINITIVA_ESTA_SI.' },
+        { num: 35, block: 3, text: 'Fingir que entiendes perfectamente un croquis del jefe que parece un encefalograma plano.' },
+        { num: 36, block: 3, text: 'Buscar desesperadamente el lápiz que alguien te ha robado de la mesa.' },
+        { num: 37, block: 3, text: 'Ponerse los auriculares para que nadie te hable (aunque no tengas música puesta).' },
+        { num: 38, block: 3, text: 'Hacer un render nocturno con luces cálidas para disimular que el edificio es un bloque de hormigón triste.' },
+        { num: 39, block: 3, text: 'Poner la misma pareja de ancianos, la misma chica y el mismo perro en todas las secciones desde hace cinco años.' },
+        { num: 40, block: 3, text: 'Mandar un correo adjuntando el archivo... y olvidarse de adjuntar el archivo.' },
+        { num: 41, block: 3, text: 'Tener la mesa llena de post-its amarillos y notas que ya no significan nada.' },
+        { num: 42, block: 3, text: 'Intentar cuadrar la escala de impresión a ojo porque nadie sabe cómo está configurado el espacio papel.' },
+        { num: 43, block: 3, text: 'Discutir apasionadamente durante media hora sobre el grosor de una línea de proyección.' },
+        { num: 44, block: 3, text: 'Hacer zoom infinito en un detalle que en el plano impreso va a medir 2 milímetros.' },
+        { num: 45, block: 3, text: 'Decir "voy al baño" y aprovechar para mirar el móvil 10 minutos escondido.' },
+        { num: 46, block: 3, text: 'Suspirar sonoramente cada vez que entra un correo con el asunto "Cambios".' },
 
-        // BLOQUE 4: Arquetipos de estudio (para repartir premios) (47-66)
-        { id: 47, block: 4, text: '🏆 El Señor/a de los Renders', note: 'Vive en V-Ray, Corona o Lumion. Su ordenador suena como un avión despegando y siempre dice que "falta postproducción en Photoshop".' },
-        { id: 48, block: 4, text: '🏆 El Purista del Detalle', note: 'Pasa tres días dibujando el encuentro de un vierteaguas que nadie va a mirar jamás.' },
-        { id: 49, block: 4, text: '🏆 El Coleccionista de Capas', note: 'Tiene 400 capas en AutoCAD llamadas Capa 1, Capa 1 copia, No borrar, Provisional.' },
-        { id: 50, block: 4, text: '🏆 El/La de "Yo lo hago en BIM"', note: 'Mira por encima del hombro a los que siguen usando CAD y predica la palabra de Revit como una religión.' },
-        { id: 51, block: 4, text: '🏆 El/La Superviviente', note: 'Dice que sí a todo, sabe dónde están todas las carpetas y es el único que sabe arreglar la impresora.' },
-        { id: 52, block: 4, text: '🏆 El/La Minimalista Extremo', note: 'Viste siempre de negro, usa gafas de pasta redondas y odia cualquier cosa que no sea hormigón visto, madera clara o acero negro.' },
-        { id: 53, block: 4, text: '🏆 El/La de los Concursos', note: 'Vive a base de cafeína, duerme debajo de la mesa la noche antes de la entrega y solo sabe hablar en diagramas conceptuales.' },
-        { id: 54, block: 4, text: '🏆 El/La Jefe/a "Un Par de Cositas"', note: 'Se acerca a tu mesa a las 18:55 diciendo que solo quiere cambiar "una tontería" y te vas a las 22:00.' },
-        { id: 55, block: 4, text: '🏆 El/La Normativo/a', note: 'Se sabe el CTE de memoria y te destroza el diseño en dos segundos diciendo "eso no cumple incendios ni accesibilidad".' },
-        { id: 56, block: 4, text: '🏆 El/La Comercial Encubierto/a', note: 'No dibuja una línea desde 2018, se pasa el día al teléfono y vendiendo humo de colores a los clientes.' },
-        { id: 57, block: 4, text: '🏆 El/La del "Ctrl + Z" Infinito', note: 'Su metodología de trabajo consiste en probar cosas al azar y deshacer hasta que algo medio funciona.' },
-        { id: 58, block: 4, text: '🏆 El/La Ingeniero/a Frustrado/a', note: 'Le encanta calcular vigas y predimensionar pilares a ojo aunque nadie se lo haya pedido.' },
-        { id: 59, block: 4, text: '🏆 El/La Rey/Reina del InDesign', note: 'Maqueta los dossiers tan bonitos que hasta el proyecto más mediocre parece candidato al Premio Pritzker.' },
-        { id: 60, block: 4, text: '🏆 El/La Artesano/a de las Maquetas', note: 'Siempre tiene los dedos llenos de pegamento rápido y cortes de cúter en el pulgar.' },
-        { id: 61, block: 4, text: '🏆 El/La Optimista Crónico/a', note: 'A las 17:00 dice "esto en un ratito lo tenemos", y a las 23:00 sigue dibujando carpinterías.' },
-        { id: 62, block: 4, text: '🏆 El/La Desaparecido/a de los Viernes', note: 'A partir de las 14:00 del viernes su silla está vacía y su correo en modo avión.' },
-        { id: 63, block: 4, text: '🏆 El/La Crítico/a de Arquitectura', note: 'No ha construido ni un garaje, pero te hace una reseña destructiva de la última obra de Herzog & de Meuron mientras come un táper.' },
-        { id: 64, block: 4, text: '🏆 El/La Saboteador/a de Plotters', note: 'Cada vez que toca el botón de imprimir, la máquina pide cambio de cabezales, tinta o papel.' },
-        { id: 65, block: 4, text: '🏆 El/La de las Excusas Informáticas', note: '"Es que el ordenador va lentísimo hoy" (lleva una hora mirando pisos en Idealista).' },
-        { id: 66, block: 4, text: '🏆 El/La Amante del Papel Vegetal', note: 'Gasta más croquis al día que un estudio entero en un mes.' }
+        // 4. Arquetipos de estudio (para repartir premios) (47 - 66)
+        { num: 47, block: 4, text: 'El Señor/a de los Renders: Vive en V-Ray, Corona o Lumion. Su ordenador suena como un avión despegando y siempre dice que "falta postproducción en Photoshop".' },
+        { num: 48, block: 4, text: 'El Purista del Detalle: Pasa tres días dibujando el encuentro de un vierteaguas que nadie va a mirar jamás.' },
+        { num: 49, block: 4, text: 'El Coleccionista de Capas: Tiene 400 capas en AutoCAD llamadas Capa 1, Capa 1 copia, No borrar, Provisional.' },
+        { num: 50, block: 4, text: 'El/La de "Yo lo hago en BIM": Mira por encima del hombro a los que siguen usando CAD y predica la palabra de Revit como una religión.' },
+        { num: 51, block: 4, text: 'El/La Superviviente: Dice que sí a todo, sabe dónde están todas las carpetas y es el único que sabe arreglar la impresora.' },
+        { num: 52, block: 4, text: 'El/La Minimalista Extremo: Viste siempre de negro, usa gafas de pasta redondas y odia cualquier cosa que no sea hormigón visto, madera clara o acero negro.' },
+        { num: 53, block: 4, text: 'El/La de los Concursos: Vive a base de cafeína, duerme debajo de la mesa la noche antes de la entrega y solo sabe hablar en diagramas conceptuales.' },
+        { num: 54, block: 4, text: 'El/La Jefe/a "Un Par de Cositas": Se acerca a tu mesa a las 18:55 diciendo que solo quiere cambiar "una tontería" y te vas a las 22:00.' },
+        { num: 55, block: 4, text: 'El/La Normativo/a: Se sabe el CTE de memoria y te destroza el diseño en dos segundos diciendo "eso no cumple incendios ni accesibilidad".' },
+        { num: 56, block: 4, text: 'El/La Comercial Encubierto/a: No dibuja una línea desde 2018, se pasa el día al teléfono y vendiendo humo de colores a los clientes.' },
+        { num: 57, block: 4, text: 'El/La del "Ctrl + Z" Infinito: Su metodología de trabajo consiste en probar cosas al azar y deshacer hasta que algo medio funciona.' },
+        { num: 58, block: 4, text: 'El/La Ingeniero/a Frustrado/a: Le encanta calcular vigas y predimensionar pilares a ojo aunque nadie se lo haya pedido.' },
+        { num: 59, block: 4, text: 'El/La Rey/Reina del InDesign: Maqueta los dossiers tan bonitos que hasta el proyecto más mediocre parece candidato al Premio Pritzker.' },
+        { num: 60, block: 4, text: 'El/La Artesano/a de las Maquetas: Siempre tiene los dedos llenos de pegamento rápido y cortes de cúter en el pulgar.' },
+        { num: 61, block: 4, text: 'El/La Optimista Crónico/a: A las 17:00 dice "esto en un ratito lo tenemos", y a las 23:00 sigue dibujando carpinterías.' },
+        { num: 62, block: 4, text: 'El/La Desaparecido/a de los Viernes: A partir de las 14:00 del viernes su silla está vacía y su correo en modo avión.' },
+        { num: 63, block: 4, text: 'El/La Crítico/a de Arquitectura: No ha construido ni un garaje, pero te hace una reseña destructiva de la última obra de Herzog & de Meuron mientras come un táper.' },
+        { num: 64, block: 4, text: 'El/La Saboteador/a de Plotters: Cada vez que toca el botón de imprimir, la máquina pide cambio de cabezales, tinta o papel.' },
+        { num: 65, block: 4, text: 'El/La de las Excusas Informáticas: "Es que el ordenador va lentísimo hoy" (lleva una hora mirando pisos en Idealista).' },
+        { num: 66, block: 4, text: 'El/La Amante del Papel Vegetal: Gasta más croquis al día que un estudio entero en un mes.' }
     ];
 
     const AVATARS = [
@@ -552,31 +587,11 @@
         '🦉', '🦊', '🦁', '🐼', '🤖', '🧙‍♂️', '🦄', '👑'
     ];
 
-    // Servidores STUN/TURN públicos para máxima compatibilidad en GitHub Pages entre móviles (4G/5G y Wi-Fi)
-    const PEER_CONFIG = {
-        debug: 0,
-        pingInterval: 5000,
-        config: {
-            iceServers: [
-                { urls: 'stun:stun.l.google.com:19302' },
-                { urls: 'stun:stun1.l.google.com:19302' },
-                { urls: 'stun:stun2.l.google.com:19302' },
-                { urls: 'stun:global.stun.twilio.com:3478' },
-                {
-                    urls: 'turn:openrelay.metered.ca:80',
-                    username: 'openrelayproject',
-                    credential: 'openrelayproject'
-                },
-                {
-                    urls: 'turn:openrelay.metered.ca:443',
-                    username: 'openrelayproject',
-                    credential: 'openrelayproject'
-                }
-            ],
-            iceCandidatePoolSize: 10,
-            sdpSemantics: 'unified-plan'
-        }
-    };
+    // Brokers WebSocket Seguros (WSS) públicos y gratuitos (sin configuración ni servidores propios)
+    const WSS_BROKERS = [
+        'wss://broker.emqx.io:8084/mqtt',
+        'wss://broker.hivemq.com:8884/mqtt'
+    ];
 
     const ROUND_DURATION_MS = 20000; // 20 segundos exactos sincronizados
 
@@ -592,12 +607,10 @@
         myAvatar: '😎',
         hostAvatar: '👑',
 
-        // Red P2P (PeerJS + BroadcastChannel fallback)
-        peer: null,
-        p2pAvailable: false,
-        connections: {}, // peerId -> DataConnection (en Host)
-        hostConn: null,  // DataConnection hacia el Host (en Player)
-        bc: null,        // BroadcastChannel para pestañas locales
+        // Red en tiempo real (WSS MQTT + BroadcastChannel fallback)
+        mqttClient: null,
+        brokerIndex: 0,
+        bc: null,
         joinRetryTimer: null,
         hostHeartbeatTimer: null,
         confirmedByHost: false,
@@ -612,7 +625,6 @@
         localRoundAnchor: 0,
 
         // Votaciones (Almacenadas en Host)
-        // votes[roundIndex] = { [voterId]: [targetId1, targetId2...] }
         votes: {},
 
         // Estado local de la ronda en curso
@@ -623,26 +635,34 @@
     };
 
     // =========================================================================
-    // 3. UTILIDADES UI Y DOM
+    // 3. UTILIDADES DE INTERFAZ Y NAVEGACIÓN
     // =========================================================================
     const $ = (id) => document.getElementById(id);
 
+    function escapeHtml(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
     function showToast(message, type = 'info') {
         const container = $('toast-container');
-        if (!container) return;
-        const colors = {
-            info: 'bg-brand-surface border-white/15 text-white',
-            success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200',
-            error: 'bg-rose-950/95 border-rose-500/40 text-rose-200'
-        };
         const toast = document.createElement('div');
-        toast.className = `px-4 py-3 rounded-xl border shadow-xl text-xs sm:text-sm font-semibold text-center transition-all duration-300 ${colors[type] || colors.info}`;
+        const colors = {
+            info: 'bg-slate-800/95 border-indigo-500/50 text-white',
+            success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+            error: 'bg-rose-950/95 border-rose-500/50 text-rose-200'
+        };
+        toast.className = `px-4 py-3 rounded-2xl border shadow-xl text-xs sm:text-sm font-semibold text-center backdrop-blur-md transition-all duration-300 transform translate-y-0 opacity-100 ${colors[type] || colors.info}`;
         toast.textContent = message;
         container.appendChild(toast);
         setTimeout(() => {
             toast.style.opacity = '0';
+            toast.style.transform = 'translateY(-10px)';
             setTimeout(() => toast.remove(), 300);
-        }, 3200);
+        }, 3000);
     }
 
     function switchView(viewId) {
@@ -658,6 +678,16 @@
             const el = $(v);
             if (el) el.classList.toggle('hidden', v !== viewId);
         });
+
+        const badge = $('header-room-badge');
+        if (state.roomCode && viewId !== 'view-home') {
+            badge.classList.remove('hidden');
+            badge.classList.add('flex');
+            $('header-room-code').textContent = state.roomCode;
+        } else {
+            badge.classList.add('hidden');
+            badge.classList.remove('flex');
+        }
     }
 
     function generateRoomCode() {
@@ -669,62 +699,21 @@
         return code;
     }
 
-    function escapeHtml(str) {
-        return String(str || '')
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;');
-    }
-
-    function renderAvatarSelectors() {
-        const playerGrid = $('player-avatar-grid');
-        const hostGrid = $('host-avatar-grid');
-
-        if (playerGrid) {
-            playerGrid.innerHTML = AVATARS.map(av => `
-                <button type="button" data-avatar="${av}"
-                    class="player-av-btn aspect-square rounded-xl flex items-center justify-center text-xl sm:text-2xl border transition cursor-pointer ${av === state.myAvatar ? 'bg-pink-500/25 border-brand-pink scale-105' : 'bg-brand-dark border-white/10 hover:border-white/30'}">
-                    ${av}
-                </button>
-            `).join('');
-
-            playerGrid.querySelectorAll('.player-av-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    state.myAvatar = btn.dataset.avatar;
-                    renderAvatarSelectors();
-                });
-            });
-        }
-
-        if (hostGrid) {
-            hostGrid.innerHTML = AVATARS.map(av => `
-                <button type="button" data-avatar="${av}"
-                    class="host-av-btn aspect-square rounded-xl flex items-center justify-center text-xl sm:text-2xl border transition cursor-pointer ${av === state.hostAvatar ? 'bg-purple-500/25 border-brand-purple scale-105' : 'bg-brand-dark border-white/10 hover:border-white/30'}">
-                    ${av}
-                </button>
-            `).join('');
-
-            hostGrid.querySelectorAll('.host-av-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    state.hostAvatar = btn.dataset.avatar;
-                    renderAvatarSelectors();
-                });
-            });
-        }
-    }
-
     // =========================================================================
-    // 4. CAPA DE RED SIN SERVIDORES (WEBRTC PEERJS + BROADCASTCHANNEL)
+    // 4. CAPA DE RED SIN SERVIDORES (WEBSOCKET SEGURO WSS + BROADCASTCHANNEL)
     // =========================================================================
     function canUseExternalWebSockets() {
         try {
-            if (typeof Peer === 'undefined') return false;
+            if (typeof mqtt === 'undefined') return false;
             if (window.location.protocol === 'about:' || window.origin === 'null') return false;
             return true;
         } catch (e) {
             return false;
         }
+    }
+
+    function getRoomTopic(roomCode) {
+        return `qdq-arq-navidad-2026/sala/${roomCode}`;
     }
 
     function setupLocalBus(roomCode) {
@@ -734,9 +723,64 @@
         if ('BroadcastChannel' in window) {
             state.bc = new BroadcastChannel('qdq-arq-' + roomCode);
             state.bc.onmessage = (ev) => {
-                handleIncomingMessage(ev.data, null);
+                handleIncomingMessage(ev.data);
             };
         }
+    }
+
+    function publishRoomMessage(roomCode, payload, retain = false) {
+        if (state.bc) {
+            try { state.bc.postMessage(payload); } catch (e) {}
+        }
+        if (state.mqttClient && state.mqttClient.connected) {
+            try {
+                state.mqttClient.publish(getRoomTopic(roomCode), JSON.stringify(payload), {
+                    qos: 1,
+                    retain: retain
+                });
+            } catch (e) {}
+        }
+    }
+
+    function connectRealtimeBroker(roomCode, onConnectedCallback) {
+        if (!canUseExternalWebSockets()) return;
+
+        if (state.mqttClient) {
+            try { state.mqttClient.end(true); } catch (e) {}
+            state.mqttClient = null;
+        }
+
+        const brokerUrl = WSS_BROKERS[state.brokerIndex % WSS_BROKERS.length];
+        const clientId = `qdq-${state.role}-${state.myId}-${Math.random().toString(36).slice(2, 6)}`;
+
+        const client = mqtt.connect(brokerUrl, {
+            clientId: clientId,
+            clean: true,
+            connectTimeout: 6000,
+            reconnectPeriod: 2000,
+            keepalive: 25
+        });
+
+        state.mqttClient = client;
+
+        client.on('connect', () => {
+            client.subscribe(getRoomTopic(roomCode), { qos: 1 }, (err) => {
+                if (!err && typeof onConnectedCallback === 'function') {
+                    onConnectedCallback();
+                }
+            });
+        });
+
+        client.on('message', (topic, messageBuffer) => {
+            try {
+                const parsed = JSON.parse(messageBuffer.toString());
+                handleIncomingMessage(parsed);
+            } catch (e) {}
+        });
+
+        client.on('error', () => {
+            state.brokerIndex++;
+        });
     }
 
     function initHostNetwork(roomCode) {
@@ -747,75 +791,28 @@
             return;
         }
 
-        try {
-            if (state.peer && !state.peer.destroyed) {
-                try { state.peer.destroy(); } catch (e) {}
-            }
-            const peerId = 'qdq-host-' + roomCode;
-            if (hostStatusEl) {
-                hostStatusEl.textContent = '🔄 Registrando sala en red P2P...';
-                hostStatusEl.className = 'text-[11px] font-semibold text-amber-300';
-            }
-            state.peer = new Peer(peerId, PEER_CONFIG);
-            state.peer.on('open', () => {
-                state.p2pAvailable = true;
-                if (hostStatusEl) {
-                    hostStatusEl.textContent = '🟢 Sala activa y lista para recibir móviles';
-                    hostStatusEl.className = 'text-[11px] font-semibold text-emerald-400';
-                }
-                showToast('Sala visible para Android e iPhone', 'success');
-            });
-            state.peer.on('connection', (conn) => {
-                state.connections[conn.peer] = conn;
-                const onChannelReady = () => {
-                    state.connections[conn.peer] = conn;
-                    try {
-                        conn.send({ type: 'REQUEST_PLAYER_INFO' });
-                    } catch (e) {}
-                    syncRoomStateToPlayers();
-                };
-                if (conn.open) {
-                    onChannelReady();
-                } else {
-                    conn.on('open', onChannelReady);
-                }
-                conn.on('data', (data) => handleIncomingMessage(data, conn));
-                conn.on('close', () => {
-                    delete state.connections[conn.peer];
-                });
-                conn.on('error', () => {
-                    delete state.connections[conn.peer];
-                });
-            });
-            state.peer.on('disconnected', () => {
-                if (hostStatusEl) {
-                    hostStatusEl.textContent = '⚠️ Señal pausada, reconectando...';
-                    hostStatusEl.className = 'text-[11px] font-semibold text-amber-300';
-                }
-                if (state.peer && !state.peer.destroyed) {
-                    try { state.peer.reconnect(); } catch (e) {}
-                }
-            });
-            state.peer.on('error', (err) => {
-                if (err && err.type === 'unavailable-id') {
-                    if (hostStatusEl) {
-                        hostStatusEl.textContent = '⚠️ Código ocupado o reconectando sesión anterior...';
-                        hostStatusEl.className = 'text-[11px] font-semibold text-rose-400';
-                    }
-                    showToast('Código en uso, pulsa Refrescar señal sala o crea otra', 'error');
-                }
-            });
+        if (hostStatusEl) {
+            hostStatusEl.textContent = '🔄 Conectando sala en tiempo real...';
+            hostStatusEl.className = 'text-[11px] font-semibold text-amber-300';
+        }
 
-            // Latido continuo cada 1.5s para que ningún móvil pierda cambios de estado o ronda
-            clearInterval(state.hostHeartbeatTimer);
-            state.hostHeartbeatTimer = setInterval(() => {
-                if (state.role === 'HOST') {
-                    syncRoomStateToPlayers();
-                } else {
-                    clearInterval(state.hostHeartbeatTimer);
-                }
-            }, 1500);
-        } catch (e) {}
+        connectRealtimeBroker(roomCode, () => {
+            if (hostStatusEl) {
+                hostStatusEl.textContent = '🟢 Sala activa y sincronizada para Android e iPhone';
+                hostStatusEl.className = 'text-[11px] font-semibold text-emerald-400';
+            }
+            syncRoomStateToPlayers();
+            showToast('Sala lista para recibir móviles', 'success');
+        });
+
+        clearInterval(state.hostHeartbeatTimer);
+        state.hostHeartbeatTimer = setInterval(() => {
+            if (state.role === 'HOST') {
+                syncRoomStateToPlayers();
+            } else {
+                clearInterval(state.hostHeartbeatTimer);
+            }
+        }, 2000);
     }
 
     function updatePlayerStatusUI(text, colorClass, showRetry = false) {
@@ -830,50 +827,11 @@
         }
     }
 
-    function connectPlayerToHost(roomCode, playerObj) {
-        if (!canUseExternalWebSockets() || !state.peer || state.peer.destroyed) return;
+    function initPlayerNetwork(roomCode, playerObj) {
+        setupLocalBus(roomCode);
         state.pendingJoinPlayer = playerObj;
         const joinPayload = { type: 'JOIN_REQUEST', player: playerObj };
 
-        try {
-            if (state.hostConn) {
-                try { state.hostConn.close(); } catch (e) {}
-            }
-            updatePlayerStatusUI('📡 Estableciendo túnel P2P con el anfitrión...', 'text-amber-300', false);
-            const conn = state.peer.connect('qdq-host-' + roomCode, {
-                reliable: true,
-                serialization: 'json'
-            });
-            state.hostConn = conn;
-
-            const sendJoinNow = () => {
-                state.p2pAvailable = true;
-                updatePlayerStatusUI('📨 Enviando tus datos al anfitrión...', 'text-amber-300', false);
-                try { conn.send(joinPayload); } catch (e) {}
-            };
-
-            if (conn.open) {
-                sendJoinNow();
-            } else {
-                conn.on('open', sendJoinNow);
-            }
-            conn.on('data', (data) => handleIncomingMessage(data, conn));
-            conn.on('close', () => {
-                state.p2pAvailable = false;
-                state.confirmedByHost = false;
-                updatePlayerStatusUI('⚠️ Conexión interrumpida. Reconectando...', 'text-rose-400', true);
-            });
-            conn.on('error', () => {
-                updatePlayerStatusUI('⚠️ Error de red P2P. Reintentando...', 'text-rose-400', true);
-            });
-        } catch (e) {
-            updatePlayerStatusUI('⚠️ No se pudo abrir el canal P2P', 'text-rose-400', true);
-        }
-    }
-
-    function initPlayerNetwork(roomCode, playerObj) {
-        setupLocalBus(roomCode);
-        const joinPayload = { type: 'JOIN_REQUEST', player: playerObj };
         if (state.bc) {
             setTimeout(() => {
                 try { state.bc.postMessage(joinPayload); } catch (e) {}
@@ -885,47 +843,23 @@
             return;
         }
 
-        try {
-            if (state.peer && !state.peer.destroyed) {
-                try { state.peer.destroy(); } catch (e) {}
-            }
-            updatePlayerStatusUI('🔄 Conectando al servidor de señalización...', 'text-amber-300', false);
-            state.peer = new Peer(PEER_CONFIG);
-            state.peer.on('open', () => {
-                connectPlayerToHost(roomCode, playerObj);
-            });
-            state.peer.on('disconnected', () => {
-                if (state.peer && !state.peer.destroyed) {
-                    try { state.peer.reconnect(); } catch (e) {}
-                }
-            });
-            state.peer.on('error', (err) => {
-                if (err && err.type === 'peer-unavailable') {
-                    updatePlayerStatusUI(`❌ No se encuentra la sala "${roomCode}". Revisa el código.`, 'text-rose-400', true);
-                } else {
-                    updatePlayerStatusUI('⚠️ Reintentando enlace con el anfitrión...', 'text-amber-300', true);
-                }
-            });
+        updatePlayerStatusUI('🔄 Conectando tu móvil con la sala...', 'text-amber-300', false);
 
-            // Reintento automático cada 2.5s si el canal no está abierto o no ha recibido SYNC_STATE
-            clearInterval(state.joinRetryTimer);
-            state.joinRetryTimer = setInterval(() => {
-                if (state.role !== 'PLAYER') {
-                    clearInterval(state.joinRetryTimer);
-                    return;
-                }
-                if (state.bc) {
-                    try { state.bc.postMessage(joinPayload); } catch (e) {}
-                }
-                if (state.hostConn && state.hostConn.open) {
-                    if (!state.confirmedByHost) {
-                        try { state.hostConn.send(joinPayload); } catch (e) {}
-                    }
-                } else if (state.peer && state.peer.open) {
-                    connectPlayerToHost(roomCode, playerObj);
-                }
-            }, 2500);
-        } catch (e) {}
+        connectRealtimeBroker(roomCode, () => {
+            updatePlayerStatusUI('📨 Enviando tus datos al anfitrión...', 'text-amber-300', false);
+            publishRoomMessage(roomCode, joinPayload, false);
+        });
+
+        clearInterval(state.joinRetryTimer);
+        state.joinRetryTimer = setInterval(() => {
+            if (state.role !== 'PLAYER') {
+                clearInterval(state.joinRetryTimer);
+                return;
+            }
+            if (!state.confirmedByHost) {
+                publishRoomMessage(roomCode, joinPayload, false);
+            }
+        }, 2000);
     }
 
     function syncRoomStateToPlayers() {
@@ -936,6 +870,7 @@
 
         const payload = {
             type: 'SYNC_STATE',
+            roomCode: state.roomCode,
             players: state.players,
             phrases: state.phrases,
             phase: state.phase,
@@ -944,35 +879,18 @@
             remainingMs: remainingMs
         };
 
-        if (state.bc) {
-            try { state.bc.postMessage(payload); } catch (e) {}
-        }
-        Object.entries(state.connections).forEach(([peerId, conn]) => {
-            if (conn && conn.open) {
-                try { conn.send(payload); } catch (e) {}
-            } else if (conn && conn.peerConnection && (conn.peerConnection.connectionState === 'failed' || conn.peerConnection.connectionState === 'closed')) {
-                delete state.connections[peerId];
-            }
-        });
+        publishRoomMessage(state.roomCode, payload, true);
     }
 
     function sendToHost(payload) {
-        if (state.bc) {
-            try { state.bc.postMessage(payload); } catch (e) {}
-        }
-        if (state.hostConn && state.hostConn.open) {
-            try { state.hostConn.send(payload); } catch (e) {}
-        }
+        publishRoomMessage(state.roomCode, payload, false);
     }
 
-    function handleIncomingMessage(msg, conn) {
+    function handleIncomingMessage(msg) {
         if (!msg || !msg.type) return;
 
         if (state.role === 'HOST') {
             if (msg.type === 'JOIN_REQUEST' && msg.player) {
-                if (conn && conn.peer) {
-                    state.connections[conn.peer] = conn;
-                }
                 const existingIdx = state.players.findIndex(p => p.id === msg.player.id);
                 if (existingIdx === -1) {
                     state.players.push({
@@ -990,40 +908,10 @@
                 }
                 renderHostLobby();
                 syncRoomStateToPlayers();
-
-                if (conn && conn.open) {
-                    const remainingMs = state.phase === 'PLAYING'
-                        ? Math.max(0, ROUND_DURATION_MS - (Date.now() - state.roundStartTime))
-                        : ROUND_DURATION_MS;
-                    try {
-                        conn.send({
-                            type: 'SYNC_STATE',
-                            players: state.players,
-                            phrases: state.phrases,
-                            phase: state.phase,
-                            currentRound: state.currentRound,
-                            roundStartTime: state.roundStartTime,
-                            remainingMs: remainingMs
-                        });
-                    } catch (e) {}
-                }
             } else if (msg.type === 'SUBMIT_VOTE') {
                 recordVote(msg.round, msg.voterId, msg.targets);
             }
         } else if (state.role === 'PLAYER') {
-            if (msg.type === 'REQUEST_PLAYER_INFO') {
-                sendToHost({
-                    type: 'JOIN_REQUEST',
-                    player: {
-                        id: state.myId,
-                        name: state.myName,
-                        studio: state.myStudio,
-                        avatar: state.myAvatar,
-                        isHost: false
-                    }
-                });
-                return;
-            }
             if (msg.type === 'SYNC_STATE') {
                 state.players = msg.players || [];
                 state.phrases = msg.phrases || [];
@@ -1031,7 +919,6 @@
                 state.currentRound = msg.currentRound || 0;
                 state.roundStartTime = msg.roundStartTime || 0;
 
-                // Calcular ancla local inmunizada contra desfases de reloj entre móvil y PC
                 const serverRemaining = typeof msg.remainingMs === 'number' ? msg.remainingMs : ROUND_DURATION_MS;
                 state.localRoundAnchor = Date.now() - (ROUND_DURATION_MS - serverRemaining);
 
@@ -1040,7 +927,6 @@
                     state.confirmedByHost = true;
                     updatePlayerStatusUI('✅ Conectado y sincronizado con el anfitrión', 'text-emerald-400', false);
                 } else {
-                    // Si aún no aparecemos en la lista del anfitrión, reenviar inmediatamente JOIN_REQUEST
                     sendToHost({
                         type: 'JOIN_REQUEST',
                         player: {
@@ -1067,221 +953,256 @@
     }
 
     // =========================================================================
-    // 5. LÓGICA DE LOBBIES (ANFITRIÓN Y JUGADOR)
+    // 5. LOBBY DEL ANFITRIÓN Y SELECCIÓN DE BLOQUES
     // =========================================================================
-    function renderHostLobby() {
-        $('host-lobby-code').textContent = state.roomCode;
-        $('header-room-code').textContent = state.roomCode;
-        $('header-room-badge').classList.remove('hidden');
-        $('header-room-badge').classList.add('flex');
-        $('host-player-count').textContent = state.players.length;
+    function getFilteredPhrasesFromUI() {
+        const checkedBlocks = Array.from(document.querySelectorAll('.block-filter:checked')).map(cb => Number(cb.value));
+        return PDF_PHRASES.filter(p => checkedBlocks.includes(p.block));
+    }
 
+    function updateActivePhrasesBadge() {
+        const filtered = getFilteredPhrasesFromUI();
+        const lengthVal = $('select-game-length').value;
+        const count = lengthVal === 'ALL' ? filtered.length : Math.min(Number(lengthVal), filtered.length);
+        $('active-phrases-badge').textContent = `${count} de ${filtered.length} frases`;
+    }
+
+    function buildMatchPhrases() {
+        const filtered = getFilteredPhrasesFromUI();
+        const lengthVal = $('select-game-length').value;
+        if (lengthVal === 'ALL' || filtered.length <= Number(lengthVal)) {
+            return [...filtered];
+        }
+        const targetTotal = Number(lengthVal);
+        const byBlock = {};
+        filtered.forEach(p => {
+            if (!byBlock[p.block]) byBlock[p.block] = [];
+            byBlock[p.block].push(p);
+        });
+        Object.keys(byBlock).forEach(b => {
+            byBlock[b].sort(() => Math.random() - 0.5);
+        });
+
+        const selected = [];
+        const blockKeys = Object.keys(byBlock).map(Number).sort((a, b) => a - b);
+        let idx = 0;
+        while (selected.length < targetTotal) {
+            const b = blockKeys[idx % blockKeys.length];
+            if (byBlock[b] && byBlock[b].length > 0) {
+                selected.push(byBlock[b].pop());
+            }
+            idx++;
+            if (blockKeys.every(k => !byBlock[k] || byBlock[k].length === 0)) break;
+        }
+        return selected.sort((a, b) => a.num - b.num);
+    }
+
+    function setupHostLobby(hostName, hostStudio, hostAvatar) {
+        state.role = 'HOST';
+        state.roomCode = generateRoomCode();
+        state.myName = hostName;
+        state.myStudio = hostStudio;
+        state.myAvatar = hostAvatar;
+        state.phase = 'LOBBY';
+        state.votes = {};
+        state.players = [{
+            id: state.myId,
+            name: hostName,
+            studio: hostStudio,
+            avatar: hostAvatar,
+            isHost: true
+        }];
+
+        $('host-room-code-display').textContent = state.roomCode;
+
+        const qrContainer = $('qrcode-container');
+        qrContainer.innerHTML = '';
+        const joinUrl = `${window.location.origin}${window.location.pathname}?room=${state.roomCode}`;
+        try {
+            new QRCode(qrContainer, {
+                text: joinUrl,
+                width: 120,
+                height: 120,
+                colorDark: '#0f172a',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.M
+            });
+        } catch (e) {
+            qrContainer.innerHTML = `<div class="text-slate-900 font-mono font-bold text-xs p-2">${state.roomCode}</div>`;
+        }
+
+        initHostNetwork(state.roomCode);
+        renderHostLobby();
+        updateActivePhrasesBadge();
+        switchView('view-host-lobby');
+    }
+
+    function renderHostLobby() {
+        $('host-player-count').textContent = state.players.length;
         const list = $('host-players-list');
         list.innerHTML = state.players.map(p => `
-            <div class="flex items-center justify-between p-3 rounded-xl bg-brand-dark/80 border border-white/10">
-                <div class="flex items-center gap-3 min-w-0">
+            <div class="flex items-center justify-between bg-slate-900/80 border border-slate-800 px-3.5 py-2.5 rounded-2xl">
+                <div class="flex items-center gap-2.5 min-w-0">
                     <span class="text-2xl shrink-0">${p.avatar}</span>
                     <div class="min-w-0">
-                        <p class="font-bold text-sm text-white truncate">${escapeHtml(p.name)}</p>
-                        <p class="text-[11px] font-semibold text-brand-cyan truncate">🏛️ ${escapeHtml(p.studio)}</p>
+                        <span class="font-bold text-sm text-white block truncate">${escapeHtml(p.name)}</span>
+                        <span class="text-[11px] font-medium text-amber-300/90 block truncate">🏛️ ${escapeHtml(p.studio)}</span>
                     </div>
                 </div>
-                ${p.isHost
-                    ? '<span class="px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-300 text-[10px] font-bold shrink-0">ANFITRIÓN</span>'
-                    : '<span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 text-[10px] font-bold shrink-0">LISTO</span>'
-                }
+                ${p.isHost ? '<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 shrink-0">Anfitrión</span>' : '<span class="text-[10px] text-emerald-400 font-semibold shrink-0">Listo</span>'}
             </div>
         `).join('');
     }
 
-    function renderQRCode(roomCode) {
-        const container = $('qrcode-container');
-        if (!container || typeof QRCode === 'undefined') return;
-        container.innerHTML = '';
-        const baseUrl = window.location.href.split('?')[0];
-        const joinUrl = `${baseUrl}?room=${roomCode}`;
-        new QRCode(container, {
-            text: joinUrl,
-            width: 112,
-            height: 112,
-            colorDark: '#0B0F19',
-            colorLight: '#FFFFFF',
-            correctLevel: QRCode.CorrectLevel.M
-        });
-    }
-
     function renderPlayerLobby() {
-        $('header-room-code').textContent = state.roomCode;
-        $('header-room-badge').classList.remove('hidden');
-        $('header-room-badge').classList.add('flex');
         $('player-lobby-avatar').textContent = state.myAvatar;
         $('player-lobby-name').textContent = state.myName;
         $('player-lobby-studio').textContent = `🏛️ ${state.myStudio}`;
         $('player-lobby-count').textContent = state.players.length;
-
         const list = $('player-lobby-list');
         list.innerHTML = state.players.map(p => `
-            <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-brand-dark/70 border border-white/10">
-                <span class="text-xl">${p.avatar}</span>
-                <div class="min-w-0">
-                    <p class="text-xs font-bold text-white truncate">${escapeHtml(p.name)} ${p.id === state.myId ? '(Tú)' : ''}</p>
-                    <p class="text-[10px] text-brand-cyan truncate">${escapeHtml(p.studio)}</p>
-                </div>
-            </div>
+            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-semibold text-white">
+                <span>${p.avatar}</span>
+                <span>${escapeHtml(p.name)}</span>
+                <span class="text-[10px] text-amber-300">(${escapeHtml(p.studio)})</span>
+            </span>
         `).join('');
     }
 
     // =========================================================================
-    // 6. MOTOR DE JUEGO SINCRONIZADO (20 SEGUNDOS ESTRICTOS POR FRASE)
+    // 6. FLUJO DE PARTIDA SINCRONIZADA (20 SEGUNDOS EXACTOS POR RONDA)
     // =========================================================================
-    function buildSelectedPhrases() {
-        const checkedBlocks = Array.from(document.querySelectorAll('.block-filter-cb:checked')).map(cb => Number(cb.value));
-        if (checkedBlocks.length === 0) return [];
-
-        const limitVal = $('select-round-limit').value;
-        const shuffle = (arr) => [...arr].sort(() => Math.random() - 0.5);
-
-        if (limitVal === 'all') {
-            return PDF_PHRASES.filter(p => checkedBlocks.includes(p.block));
+    function startMatchAsHost() {
+        if (state.players.length < 2) {
+            showToast('Se necesitan al menos 2 jugadores en la sala', 'error');
+            return;
+        }
+        const chosenPhrases = buildMatchPhrases();
+        if (chosenPhrases.length === 0) {
+            showToast('Activa al menos uno de los 4 bloques temáticos', 'error');
+            return;
         }
 
-        const totalTarget = Number(limitVal);
-        const perBlock = Math.max(1, Math.floor(totalTarget / checkedBlocks.length));
-        let selected = [];
-
-        checkedBlocks.forEach(blockNum => {
-            const blockPool = shuffle(PDF_PHRASES.filter(p => p.block === blockNum));
-            selected = selected.concat(blockPool.slice(0, perBlock));
-        });
-
-        // Ordenar por bloque para mantener la progresión temática de la cena
-        return selected.sort((a, b) => a.block - b.block || a.id - b.id);
+        state.phrases = chosenPhrases;
+        state.votes = {};
+        state.phase = 'PLAYING';
+        startHostRound(0);
     }
 
     function startHostRound(roundIndex) {
         if (roundIndex >= state.phrases.length) {
-            finishGameForHost();
+            finishMatchAsHost();
             return;
         }
 
-        state.phase = 'PLAYING';
         state.currentRound = roundIndex;
         state.roundStartTime = Date.now();
+        state.localRoundAnchor = state.roundStartTime;
         state.votes[roundIndex] = {};
 
         syncRoomStateToPlayers();
-        enterGameRound(roundIndex, state.roundStartTime);
-
-        // El anfitrión avanza automáticamente tras los 20 segundos exactos
-        setTimeout(() => {
-            if (state.role === 'HOST' && state.phase === 'PLAYING' && state.currentRound === roundIndex) {
-                startHostRound(roundIndex + 1);
-            }
-        }, ROUND_DURATION_MS + 350);
+        enterGameRound(roundIndex, state.localRoundAnchor);
     }
 
-    function enterGameRound(roundIndex, roundAnchorTime) {
+    function enterGameRound(roundIndex, anchorTime) {
         switchView('view-game');
+        state.currentRound = roundIndex;
 
-        // Evitar re-renderizar si ya estamos dentro de esta misma ronda
-        if (state.activeRoundRendered === roundIndex) return;
-        state.activeRoundRendered = roundIndex;
+        if (state.activeRoundRendered !== roundIndex) {
+            state.activeRoundRendered = roundIndex;
+            state.selectedTargets.clear();
+            state.hasVotedCurrentRound = false;
 
-        state.selectedTargets.clear();
-        state.hasVotedCurrentRound = false;
+            const phraseObj = state.phrases[roundIndex];
+            const blockInfo = BLOCK_META[phraseObj.block] || BLOCK_META[1];
 
-        const phraseObj = state.phrases[roundIndex];
-        const blockMeta = BLOCK_LABELS[phraseObj.block] || BLOCK_LABELS[1];
+            $('game-round-current').textContent = roundIndex + 1;
+            $('game-round-total').textContent = state.phrases.length;
 
-        $('game-round-indicator').textContent = `Pregunta ${roundIndex + 1} de ${state.phrases.length}`;
-        $('game-block-badge').textContent = blockMeta.title;
-        $('game-block-badge').className = `px-3 py-1 rounded-full border text-[11px] font-bold ${blockMeta.badgeClass}`;
-        $('game-phrase-text').textContent = phraseObj.text;
+            const badge = $('game-block-badge');
+            badge.textContent = blockInfo.shortTitle;
+            badge.className = `inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${blockInfo.badgeClass}`;
 
-        const subtextEl = $('game-phrase-subtext');
-        if (phraseObj.note) {
-            subtextEl.textContent = phraseObj.note;
-            subtextEl.classList.remove('hidden');
-        } else {
-            subtextEl.classList.add('hidden');
+            $('game-phrase-text').textContent = phraseObj.text;
+            $('game-phrase-subtitle').textContent = blockInfo.prompt;
+
+            $('game-voting-area').classList.remove('hidden');
+            $('game-waiting-area').classList.add('hidden');
+            $('btn-submit-vote').disabled = true;
+
+            renderGamePlayerCards();
         }
 
-        $('game-voting-area').classList.remove('hidden');
-        $('game-waiting-area').classList.add('hidden');
-        renderVotingPlayersGrid();
-        updateSelectedBadge();
-
-        // Iniciar temporizador sincronizado de 20 segundos
         clearInterval(state.timerInterval);
-        const updateTimer = () => {
-            const elapsed = Date.now() - roundAnchorTime;
-            const remainingMs = Math.max(0, ROUND_DURATION_MS - elapsed);
-            const remainingSec = Math.ceil(remainingMs / 1000);
-            const pct = Math.max(0, Math.min(100, (remainingMs / ROUND_DURATION_MS) * 100));
-
-            $('game-timer-text').textContent = `${remainingSec}s`;
-            $('game-timer-bar').style.width = `${pct}%`;
-            $('waiting-countdown').textContent = remainingSec;
-
-            if (remainingMs <= 0) {
-                clearInterval(state.timerInterval);
-                if (!state.hasVotedCurrentRound) {
-                    lockRoundUI("⏰ ¡Tiempo agotado! Esperando siguiente frase...");
-                }
-            }
-        };
-
-        updateTimer();
-        state.timerInterval = setInterval(updateTimer, 100);
+        updateTimerTick(anchorTime);
+        state.timerInterval = setInterval(() => updateTimerTick(anchorTime), 100);
     }
 
-    function renderVotingPlayersGrid() {
+    function updateTimerTick(anchorTime) {
+        const elapsed = Date.now() - anchorTime;
+        const remainingMs = Math.max(0, ROUND_DURATION_MS - elapsed);
+        const remainingSec = Math.ceil(remainingMs / 1000);
+        const pct = (remainingMs / ROUND_DURATION_MS) * 100;
+
+        $('game-timer-seconds').textContent = remainingSec;
+        $('waiting-seconds-left').textContent = remainingSec;
+        $('game-timer-bar').style.width = `${pct}%`;
+
+        const timerWrapper = $('timer-text-wrapper');
+        if (remainingSec <= 5) {
+            timerWrapper.classList.add('text-rose-400');
+            timerWrapper.classList.remove('text-white');
+        } else {
+            timerWrapper.classList.remove('text-rose-400');
+            timerWrapper.classList.add('text-white');
+        }
+
+        if (remainingMs <= 0) {
+            clearInterval(state.timerInterval);
+            if (!state.hasVotedCurrentRound) {
+                submitCurrentVote(true);
+            }
+            if (state.role === 'HOST') {
+                startHostRound(state.currentRound + 1);
+            }
+        }
+    }
+
+    function renderGamePlayerCards() {
         const grid = $('game-players-grid');
         grid.innerHTML = state.players.map(p => {
             const isSelected = state.selectedTargets.has(p.id);
             return `
                 <button type="button" data-player-id="${p.id}"
-                    class="player-select-card ${isSelected ? 'selected' : ''} flex items-center justify-between p-3.5 rounded-xl bg-brand-dark/90 border border-white/15 text-left cursor-pointer">
-                    <div class="flex items-center gap-3 min-w-0">
-                        <span class="text-2xl shrink-0">${p.avatar}</span>
-                        <div class="min-w-0">
-                            <p class="font-bold text-sm text-white truncate">${escapeHtml(p.name)}</p>
-                            <p class="text-[11px] font-medium text-brand-cyan truncate">🏛️ ${escapeHtml(p.studio)}</p>
-                        </div>
-                    </div>
-                    <div class="w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 ${isSelected ? 'border-brand-pink bg-brand-pink text-white' : 'border-gray-600'}">
-                        ${isSelected ? '✓' : ''}
-                    </div>
+                    class="player-chip ${isSelected ? 'selected' : 'bg-slate-900/85 border-slate-700/80 hover:border-indigo-400/60'} border rounded-2xl p-3 flex flex-col items-center justify-center gap-1 text-center cursor-pointer">
+                    <span class="text-3xl">${p.avatar}</span>
+                    <span class="font-bold text-sm text-white truncate w-full">${escapeHtml(p.name)}</span>
+                    <span class="text-[11px] font-medium ${isSelected ? 'text-indigo-100' : 'text-amber-300/90'} truncate w-full">🏛️ ${escapeHtml(p.studio)}</span>
                 </button>
             `;
         }).join('');
 
-        grid.querySelectorAll('.player-select-card').forEach(btn => {
+        grid.querySelectorAll('.player-chip').forEach(btn => {
             btn.addEventListener('click', () => {
                 if (state.hasVotedCurrentRound) return;
-                const pid = btn.dataset.playerId;
-                if (state.selectedTargets.has(pid)) {
-                    state.selectedTargets.delete(pid);
+                const targetId = btn.getAttribute('data-player-id');
+                if (state.selectedTargets.has(targetId)) {
+                    state.selectedTargets.delete(targetId);
                 } else {
-                    state.selectedTargets.add(pid);
+                    state.selectedTargets.add(targetId);
                 }
-                renderVotingPlayersGrid();
-                updateSelectedBadge();
+                $('btn-submit-vote').disabled = state.selectedTargets.size === 0;
+                renderGamePlayerCards();
             });
         });
     }
 
-    function updateSelectedBadge() {
-        const count = state.selectedTargets.size;
-        $('selected-count-badge').textContent = `${count} seleccionado${count === 1 ? '' : 's'}`;
-        $('btn-submit-vote').disabled = count === 0;
-    }
-
-    function submitCurrentVote() {
-        if (state.hasVotedCurrentRound || state.selectedTargets.size === 0) return;
+    function submitCurrentVote(isTimeout = false) {
+        if (state.hasVotedCurrentRound) return;
         state.hasVotedCurrentRound = true;
 
         const targetsArray = Array.from(state.selectedTargets);
+
         if (state.role === 'HOST') {
             recordVote(state.currentRound, state.myId, targetsArray);
         } else {
@@ -1293,26 +1214,29 @@
             });
         }
 
-        lockRoundUI("✅ ¡Respuesta registrada!");
-    }
-
-    function lockRoundUI(titleText) {
-        $('waiting-title').textContent = titleText;
         $('game-voting-area').classList.add('hidden');
         $('game-waiting-area').classList.remove('hidden');
+
+        const summaryBox = $('waiting-my-selection');
+        if (targetsArray.length === 0) {
+            summaryBox.innerHTML = `<span class="text-xs text-slate-400 italic">${isTimeout ? 'Se agotó el tiempo sin seleccionar' : 'Sin selección'}</span>`;
+        } else {
+            summaryBox.innerHTML = targetsArray.map(tid => {
+                const p = state.players.find(pl => pl.id === tid);
+                return p ? `<span class="px-3 py-1 rounded-full bg-indigo-500/25 border border-indigo-400/40 text-xs font-bold text-indigo-200">${p.avatar} ${escapeHtml(p.name)} · ${escapeHtml(p.studio)}</span>` : '';
+            }).join('');
+        }
     }
 
     function recordVote(roundIndex, voterId, targets) {
-        if (!state.votes[roundIndex]) {
-            state.votes[roundIndex] = {};
-        }
+        if (!state.votes[roundIndex]) state.votes[roundIndex] = {};
         state.votes[roundIndex][voterId] = targets;
     }
 
     // =========================================================================
     // 7. RESULTADOS EXCLUSIVOS DEL ANFITRIÓN
     // =========================================================================
-    function finishGameForHost() {
+    function finishMatchAsHost() {
         clearInterval(state.timerInterval);
         state.phase = 'ENDED';
         syncRoomStateToPlayers();
@@ -1321,119 +1245,115 @@
     }
 
     function renderHostResults() {
-        const playerMap = {};
-        const totalVotesReceived = {};
-        const studioVotesReceived = {};
-
+        const totalVotesByPlayer = {};
+        const totalVotesByStudio = {};
         state.players.forEach(p => {
-            playerMap[p.id] = p;
-            totalVotesReceived[p.id] = 0;
-            studioVotesReceived[p.studio] = 0;
+            totalVotesByPlayer[p.id] = 0;
+            totalVotesByStudio[p.studio] = 0;
         });
 
-        // Calcular totales globales
-        Object.values(state.votes).forEach(roundVotes => {
+        state.phrases.forEach((_, rIdx) => {
+            const roundVotes = state.votes[rIdx] || {};
             Object.values(roundVotes).forEach(targetList => {
-                targetList.forEach(targetId => {
-                    if (totalVotesReceived[targetId] !== undefined) {
-                        totalVotesReceived[targetId]++;
-                        const studioName = playerMap[targetId]?.studio || 'Sin estudio';
-                        studioVotesReceived[studioName] = (studioVotesReceived[studioName] || 0) + 1;
+                targetList.forEach(tid => {
+                    if (totalVotesByPlayer[tid] !== undefined) {
+                        totalVotesByPlayer[tid]++;
+                        const targetPlayer = state.players.find(p => p.id === tid);
+                        if (targetPlayer) {
+                            totalVotesByStudio[targetPlayer.studio] = (totalVotesByStudio[targetPlayer.studio] || 0) + 1;
+                        }
                     }
                 });
             });
         });
 
-        // MVP Global y Estudio Protagonista
-        const sortedPlayers = [...state.players].sort((a, b) => (totalVotesReceived[b.id] || 0) - (totalVotesReceived[a.id] || 0));
-        const mvp = sortedPlayers[0];
-        const sortedStudios = Object.entries(studioVotesReceived).sort((a, b) => b[1] - a[1]);
+        const sortedPlayers = [...state.players].sort((a, b) => totalVotesByPlayer[b.id] - totalVotesByPlayer[a.id]);
+        const mvpPlayer = sortedPlayers[0];
+
+        const sortedStudios = Object.entries(totalVotesByStudio).sort((a, b) => b[1] - a[1]);
         const topStudio = sortedStudios[0];
 
-        $('results-highlights').innerHTML = `
-            <div class="glass-card rounded-2xl p-4 border-pink-500/30 flex items-center gap-3.5">
-                <div class="w-12 h-12 rounded-xl bg-pink-500/20 flex items-center justify-center text-3xl shrink-0">
-                    ${mvp ? mvp.avatar : '🏆'}
-                </div>
+        $('results-summary-cards').innerHTML = `
+            <div class="glass-card rounded-2xl p-4 border border-amber-500/30 flex items-center gap-3.5">
+                <div class="w-12 h-12 rounded-2xl bg-amber-500/20 flex items-center justify-center text-3xl shrink-0">${mvpPlayer ? mvpPlayer.avatar : '🏆'}</div>
                 <div class="min-w-0">
-                    <p class="text-[11px] font-bold uppercase tracking-wider text-pink-400">Más Señalado de la Noche</p>
-                    <p class="font-display font-bold text-base text-white truncate">${mvp ? escapeHtml(mvp.name) : '-'}</p>
-                    <p class="text-xs text-gray-400 truncate">${mvp ? `${escapeHtml(mvp.studio)} · ${totalVotesReceived[mvp.id]} votos` : ''}</p>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-amber-300 block">Protagonista de la Noche</span>
+                    <span class="text-lg font-extrabold text-white block truncate">${mvpPlayer ? escapeHtml(mvpPlayer.name) : '-'}</span>
+                    <span class="text-xs text-slate-400 block truncate">🏛️ ${mvpPlayer ? escapeHtml(mvpPlayer.studio) : ''} · ${mvpPlayer ? totalVotesByPlayer[mvpPlayer.id] : 0} menciones</span>
                 </div>
             </div>
-            <div class="glass-card rounded-2xl p-4 border-cyan-500/30 flex items-center gap-3.5">
-                <div class="w-12 h-12 rounded-xl bg-cyan-500/20 flex items-center justify-center text-2xl shrink-0">
-                    🏛️
-                </div>
+            <div class="glass-card rounded-2xl p-4 border border-indigo-500/30 flex items-center gap-3.5">
+                <div class="w-12 h-12 rounded-2xl bg-indigo-500/20 flex items-center justify-center text-2xl shrink-0">🏛️</div>
                 <div class="min-w-0">
-                    <p class="text-[11px] font-bold uppercase tracking-wider text-brand-cyan">Estudio Protagonista</p>
-                    <p class="font-display font-bold text-base text-white truncate">${topStudio ? escapeHtml(topStudio[0]) : '-'}</p>
-                    <p class="text-xs text-gray-400">${topStudio ? `${topStudio[1]} atribuciones totales` : ''}</p>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-300 block">Estudio Más Mencionado</span>
+                    <span class="text-lg font-extrabold text-white block truncate">${topStudio ? escapeHtml(topStudio[0]) : '-'}</span>
+                    <span class="text-xs text-slate-400 block">${topStudio ? topStudio[1] : 0} votos acumulados en total</span>
                 </div>
             </div>
         `;
 
-        // Desglose por frase
-        const listEl = $('results-phrases-list');
-        listEl.innerHTML = state.phrases.map((phrase, idx) => {
-            const blockMeta = BLOCK_LABELS[phrase.block] || BLOCK_LABELS[1];
-            const roundVotes = state.votes[idx] || {};
+        const container = $('results-breakdown-list');
+        container.innerHTML = state.phrases.map((phraseObj, rIdx) => {
+            const blockInfo = BLOCK_META[phraseObj.block] || BLOCK_META[1];
+            const roundVotes = state.votes[rIdx] || {};
             const tally = {};
             const votersByTarget = {};
-            let totalSelectionsInRound = 0;
+            state.players.forEach(p => {
+                tally[p.id] = 0;
+                votersByTarget[p.id] = [];
+            });
 
+            let totalSelections = 0;
             Object.entries(roundVotes).forEach(([voterId, targets]) => {
-                const voterName = playerMap[voterId]?.name || 'Alguien';
-                targets.forEach(tId => {
-                    tally[tId] = (tally[tId] || 0) + 1;
-                    if (!votersByTarget[tId]) votersByTarget[tId] = [];
-                    votersByTarget[tId].push(voterName);
-                    totalSelectionsInRound++;
+                const voter = state.players.find(p => p.id === voterId);
+                targets.forEach(tid => {
+                    if (tally[tid] !== undefined) {
+                        tally[tid]++;
+                        totalSelections++;
+                        if (voter) votersByTarget[tid].push(voter.name);
+                    }
                 });
             });
 
-            const ranking = Object.entries(tally)
-                .map(([tId, count]) => ({ player: playerMap[tId], count, voters: votersByTarget[tId] || [] }))
-                .filter(item => item.player)
-                .sort((a, b) => b.count - a.count);
-
-            const barsHtml = ranking.length === 0
-                ? '<p class="text-xs text-gray-500 italic">Nadie registró votos en esta ronda.</p>'
-                : ranking.map((item, rankIdx) => {
-                    const pct = totalSelectionsInRound > 0 ? Math.round((item.count / totalSelectionsInRound) * 100) : 0;
-                    const isWinner = rankIdx === 0;
-                    return `
-                        <div class="space-y-1">
-                            <div class="flex items-center justify-between text-xs">
-                                <div class="flex items-center gap-2 min-w-0">
-                                    <span>${item.player.avatar}</span>
-                                    <span class="font-bold ${isWinner ? 'text-amber-300' : 'text-white'} truncate">${escapeHtml(item.player.name)}</span>
-                                    <span class="text-[10px] text-brand-cyan truncate">(${escapeHtml(item.player.studio)})</span>
-                                </div>
-                                <span class="font-bold shrink-0 ${isWinner ? 'text-amber-300' : 'text-gray-300'}">${item.count} voto${item.count === 1 ? '' : 's'} (${pct}%)</span>
-                            </div>
-                            <div class="w-full h-2 rounded-full bg-brand-dark overflow-hidden">
-                                <div class="h-full rounded-full ${isWinner ? 'bg-gradient-to-r from-amber-400 to-pink-500' : 'bg-brand-purple/70'}" style="width: ${pct}%"></div>
-                            </div>
-                            <p class="text-[10px] text-gray-400">Señalado por: ${escapeHtml(item.voters.join(', '))}</p>
-                        </div>
-                    `;
-                }).join('');
+            const ranked = [...state.players].sort((a, b) => tally[b.id] - tally[a.id]);
+            const topScore = ranked.length > 0 ? tally[ranked[0].id] : 0;
 
             return `
-                <div class="glass-card rounded-2xl p-5 space-y-3 border-white/10">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${blockMeta.badgeClass}">
-                            ${blockMeta.title}
+                <div class="glass-card rounded-3xl p-5 sm:p-6 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Ronda #${rIdx + 1}</span>
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${blockInfo.badgeClass}">
+                            ${blockInfo.shortTitle}
                         </span>
-                        <span class="text-[11px] text-gray-500 font-semibold">Ronda ${idx + 1}</span>
                     </div>
-                    <div>
-                        <p class="font-display font-bold text-sm sm:text-base text-white">${phrase.text}</p>
-                        ${phrase.note ? `<p class="text-xs text-gray-400 italic mt-0.5">${phrase.note}</p>` : ''}
-                    </div>
-                    <div class="pt-2 border-t border-white/10 space-y-3">
-                        ${barsHtml}
+                    <h3 class="text-base sm:text-lg font-extrabold text-white">${escapeHtml(phraseObj.text)}</h3>
+
+                    <div class="space-y-2.5">
+                        ${ranked.map(p => {
+                            const count = tally[p.id];
+                            const pct = totalSelections > 0 ? Math.round((count / totalSelections) * 100) : 0;
+                            const isWinner = count > 0 && count === topScore;
+                            const voterNames = votersByTarget[p.id];
+                            return `
+                                <div class="bg-slate-900/75 border ${isWinner ? 'border-amber-400/50' : 'border-slate-800'} rounded-2xl p-3 space-y-1.5">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div class="flex items-center gap-2 min-w-0">
+                                            <span class="text-xl shrink-0">${p.avatar}</span>
+                                            <div class="min-w-0">
+                                                <span class="font-bold text-sm text-white truncate block">${escapeHtml(p.name)}</span>
+                                                <span class="text-[11px] text-amber-300/90 truncate block">🏛️ ${escapeHtml(p.studio)}</span>
+                                            </div>
+                                            ${isWinner ? '<span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 shrink-0">🏆 Más votado</span>' : ''}
+                                        </div>
+                                        <span class="font-mono text-xs font-bold text-slate-300 shrink-0">${count} voto${count !== 1 ? 's' : ''} (${pct}%)</span>
+                                    </div>
+                                    <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                                        <div class="h-full ${isWinner ? 'bg-gradient-to-r from-amber-400 to-orange-500' : 'bg-indigo-500'}" style="width: ${pct}%"></div>
+                                    </div>
+                                    ${voterNames.length > 0 ? `<p class="text-[11px] text-slate-400">Señalado por: <span class="text-slate-200">${voterNames.map(escapeHtml).join(', ')}</span></p>` : ''}
+                                </div>
+                            `;
+                        }).join('')}
                     </div>
                 </div>
             `;
@@ -1441,126 +1361,128 @@
     }
 
     // =========================================================================
-    // 8. INICIALIZACIÓN Y EVENTOS
+    // 8. INICIALIZACIÓN DE EVENTOS
     // =========================================================================
     function initApp() {
-        renderAvatarSelectors();
+        const avatarBox = $('avatar-selector');
+        avatarBox.innerHTML = AVATARS.map(av => `
+            <button type="button" data-avatar="${av}"
+                class="avatar-btn p-1.5 rounded-xl text-xl flex items-center justify-center transition cursor-pointer ${av === state.myAvatar ? 'bg-indigo-600 ring-2 ring-indigo-300 scale-110' : 'hover:bg-slate-800'}">
+                ${av}
+            </button>
+        `).join('');
 
-        // Autocompletar código de sala si entra mediante enlace ?room=XXXX
+        avatarBox.querySelectorAll('.avatar-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.myAvatar = btn.getAttribute('data-avatar');
+                avatarBox.querySelectorAll('.avatar-btn').forEach(b => {
+                    const active = b.getAttribute('data-avatar') === state.myAvatar;
+                    b.className = `avatar-btn p-1.5 rounded-xl text-xl flex items-center justify-center transition cursor-pointer ${active ? 'bg-indigo-600 ring-2 ring-indigo-300 scale-110' : 'hover:bg-slate-800'}`;
+                });
+            });
+        });
+
+        const hostAvatarBox = $('host-avatar-selector');
+        hostAvatarBox.innerHTML = AVATARS.map(av => `
+            <button type="button" data-avatar="${av}"
+                class="host-avatar-btn p-1.5 rounded-xl text-xl flex items-center justify-center transition cursor-pointer ${av === state.hostAvatar ? 'bg-amber-500 ring-2 ring-amber-200 scale-110' : 'hover:bg-slate-800'}">
+                ${av}
+            </button>
+        `).join('');
+
+        hostAvatarBox.querySelectorAll('.host-avatar-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.hostAvatar = btn.getAttribute('data-avatar');
+                hostAvatarBox.querySelectorAll('.host-avatar-btn').forEach(b => {
+                    const active = b.getAttribute('data-avatar') === state.hostAvatar;
+                    b.className = `host-avatar-btn p-1.5 rounded-xl text-xl flex items-center justify-center transition cursor-pointer ${active ? 'bg-amber-500 ring-2 ring-amber-200 scale-110' : 'hover:bg-slate-800'}`;
+                });
+            });
+        });
+
         const params = new URLSearchParams(window.location.search);
         const roomParam = params.get('room');
         if (roomParam) {
-            $('input-room-code').value = roomParam.toUpperCase().slice(0, 4);
+            $('input-room-code').value = roomParam.toUpperCase().slice(0, 6);
         }
 
-        // Crear Sala (Anfitrión)
         $('btn-create-room').addEventListener('click', () => {
             const hostName = $('input-host-name').value.trim();
             const hostStudio = $('input-host-studio').value.trim();
             if (!hostName) {
-                showToast('Introduce tu nombre como anfitrión', 'error');
+                showToast('Escribe tu nombre como anfitrión', 'error');
+                $('input-host-name').focus();
                 return;
             }
             if (!hostStudio) {
                 showToast('Indica el estudio de arquitectura al que perteneces', 'error');
+                $('input-host-studio').focus();
                 return;
             }
-
-            state.role = 'HOST';
-            state.roomCode = generateRoomCode();
-            state.myName = hostName;
-            state.myStudio = hostStudio;
-            state.myAvatar = state.hostAvatar;
-            state.phase = 'LOBBY';
-            state.players = [{
-                id: state.myId,
-                name: hostName,
-                studio: hostStudio,
-                avatar: state.hostAvatar,
-                isHost: true
-            }];
-
-            initHostNetwork(state.roomCode);
-            renderHostLobby();
-            renderQRCode(state.roomCode);
-            switchView('view-host-lobby');
-            showToast(`Sala ${state.roomCode} creada`, 'success');
+            setupHostLobby(hostName, hostStudio, state.hostAvatar);
         });
 
-        // Unirse a Sala (Jugador)
         $('btn-join-room').addEventListener('click', () => {
-            const code = $('input-room-code').value.trim().toUpperCase();
-            const name = $('input-player-name').value.trim();
-            const studio = $('input-player-studio').value.trim();
+            const roomCode = $('input-room-code').value.trim().toUpperCase();
+            const playerName = $('input-player-name').value.trim();
+            const playerStudio = $('input-player-studio').value.trim();
 
-            if (code.length < 4) {
-                showToast('Introduce el código de 4 letras de la sala', 'error');
+            if (!roomCode) {
+                showToast('Introduce el código de la sala', 'error');
+                $('input-room-code').focus();
                 return;
             }
-            if (!name) {
-                showToast('Introduce tu nombre para entrar', 'error');
+            if (!playerName) {
+                showToast('Escribe tu nombre para entrar', 'error');
+                $('input-player-name').focus();
                 return;
             }
-            if (!studio) {
-                showToast('Indica el estudio de arquitectura al que perteneces', 'error');
+            if (!playerStudio) {
+                showToast('Escribe el estudio de arquitectura al que perteneces', 'error');
+                $('input-player-studio').focus();
                 return;
             }
 
             state.role = 'PLAYER';
-            state.roomCode = code;
-            state.myName = name;
-            state.myStudio = studio;
+            state.roomCode = roomCode;
+            state.myName = playerName;
+            state.myStudio = playerStudio;
             state.phase = 'LOBBY';
             state.confirmedByHost = false;
 
             const playerObj = {
                 id: state.myId,
-                name: name,
-                studio: studio,
+                name: playerName,
+                studio: playerStudio,
                 avatar: state.myAvatar,
                 isHost: false
             };
 
             state.players = [playerObj];
-            initPlayerNetwork(code, playerObj);
             renderPlayerLobby();
             switchView('view-player-lobby');
+            initPlayerNetwork(roomCode, playerObj);
         });
 
-        // Copiar enlace de invitación
         $('btn-copy-link').addEventListener('click', () => {
-            const baseUrl = window.location.href.split('?')[0];
-            const joinUrl = `${baseUrl}?room=${state.roomCode}`;
+            const joinUrl = `${window.location.origin}${window.location.pathname}?room=${state.roomCode}`;
             const tempInput = document.createElement('input');
             tempInput.value = joinUrl;
             document.body.appendChild(tempInput);
             tempInput.select();
-            try {
-                document.execCommand('copy');
-                showToast('Enlace copiado al portapapeles', 'success');
-            } catch (e) {
-                showToast(`Código de sala: ${state.roomCode}`, 'info');
-            }
+            document.execCommand('copy');
             document.body.removeChild(tempInput);
+            showToast('Enlace de invitación copiado al portapapeles', 'success');
         });
 
-        // Iniciar partida (Anfitrión)
-        $('btn-start-game').addEventListener('click', () => {
-            const chosenPhrases = buildSelectedPhrases();
-            if (chosenPhrases.length === 0) {
-                showToast('Marca al menos un bloque temático de frases', 'error');
-                return;
-            }
-            state.phrases = chosenPhrases;
-            state.votes = {};
-            state.activeRoundRendered = null;
-            startHostRound(0);
+        document.querySelectorAll('.block-filter').forEach(cb => {
+            cb.addEventListener('change', updateActivePhrasesBadge);
         });
+        $('select-game-length').addEventListener('change', updateActivePhrasesBadge);
 
-        // Enviar voto
-        $('btn-submit-vote').addEventListener('click', submitCurrentVote);
+        $('btn-start-game').addEventListener('click', startMatchAsHost);
+        $('btn-submit-vote').addEventListener('click', () => submitCurrentVote(false));
 
-        // Volver a jugar con los mismos jugadores
         $('btn-play-again').addEventListener('click', () => {
             state.phase = 'LOBBY';
             state.votes = {};
@@ -1570,9 +1492,13 @@
             switchView('view-host-lobby');
         });
 
-        // Botón manual de reconexión P2P para móviles
+        $('btn-player-home').addEventListener('click', () => {
+            window.location.href = window.location.pathname;
+        });
+
         $('btn-retry-connect').addEventListener('click', () => {
             if (state.role === 'PLAYER' && state.roomCode && state.myName) {
+                state.brokerIndex++;
                 const playerObj = {
                     id: state.myId,
                     name: state.myName,
@@ -1584,19 +1510,18 @@
             }
         });
 
-        // Botón del anfitrión móvil para refrescar la señal si volvió de WhatsApp
         $('btn-host-reconnect').addEventListener('click', () => {
             if (state.role === 'HOST' && state.roomCode) {
+                state.brokerIndex++;
                 initHostNetwork(state.roomCode);
                 syncRoomStateToPlayers();
             }
         });
 
-        // Reconexión automática cuando un usuario de iPhone bloquea pantalla o vuelve a Safari
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible') {
-                if (state.peer && state.peer.disconnected && !state.peer.destroyed) {
-                    try { state.peer.reconnect(); } catch (e) {}
+                if (state.mqttClient && !state.mqttClient.connected) {
+                    try { state.mqttClient.reconnect(); } catch (e) {}
                 }
                 if (state.role === 'PLAYER' && state.roomCode && state.myName) {
                     const playerObj = {
@@ -1606,11 +1531,7 @@
                         avatar: state.myAvatar,
                         isHost: false
                     };
-                    if (state.hostConn && state.hostConn.open) {
-                        try { state.hostConn.send({ type: 'JOIN_REQUEST', player: playerObj }); } catch (e) {}
-                    } else {
-                        connectPlayerToHost(state.roomCode, playerObj);
-                    }
+                    sendToHost({ type: 'JOIN_REQUEST', player: playerObj });
                 } else if (state.role === 'HOST') {
                     syncRoomStateToPlayers();
                 }
